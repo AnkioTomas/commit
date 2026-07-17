@@ -1,0 +1,13 @@
+<!-- Plugin Configuration File. Read more: https://plugins.jetbrains.com/docs/intellij/plugin-configuration-file.html -->
+<idea-plugin>
+    <id>net.ankio.commit</id>
+    <name>Commit</name>
+    <vendor>ankio</vendor>
+    <description><![CDATA[
+        <p>AI-assisted Git commit message generation for IntelliJ-based IDEs.</p>
+    ]]></description>
+
+    <depends>com.intellij.modules.platform</depends>
+
+    <resource-bundle>messages.CommitBundle</resource-bundle>
+</idea-plugin>
