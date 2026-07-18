@@ -1,0 +1,140 @@
+<h2>1. Install a compatible IDE</h2>
+<p>
+  Install a JetBrains IDE based on IntelliJ Platform <b>2025.2+</b>
+  (build <code>252</code> or newer), such as IntelliJ IDEA, Android Studio,
+  PyCharm, WebStorm, or CLion.
+</p>
+<p>
+  安装基于 IntelliJ Platform <b>2025.2+</b>（构建号 <code>252</code> 及以上）的 JetBrains IDE，
+  例如 IntelliJ IDEA、Android Studio、PyCharm、WebStorm 或 CLion。
+</p>
+
+<h2>2. Install AI Diff Commit</h2>
+<p><b>From Marketplace (recommended)</b> / <b>从 Marketplace 安装（推荐）</b></p>
+<ol>
+  <li>Launch the IDE and open a Git project. / 启动 IDE 并打开一个 Git 项目。</li>
+  <li>
+    Go to <b>Settings/Preferences → Plugins</b>, open the <b>Marketplace</b> tab.
+    / 打开 <b>Settings/Preferences → Plugins</b>，切换到 <b>Marketplace</b>。
+  </li>
+  <li>
+    Search for <b>AI Diff Commit</b> and click <b>Install</b>, then restart if prompted
+    (this plugin is dynamic and usually does not require a restart).
+    / 搜索 <b>AI Diff Commit</b>，点击 <b>Install</b>；如提示重启可按提示操作
+    （本插件为动态插件，通常无需重启）。
+  </li>
+</ol>
+<p>
+  Plugin page:
+  <a href="https://plugins.jetbrains.com/plugin/32987-ai-diff-commit">plugins.jetbrains.com/plugin/32987-ai-diff-commit</a>
+</p>
+
+<h2>3. Configure an AI provider</h2>
+<p>
+  Open <b>Settings/Preferences → Tools → AI Diff Commit</b>.
+  / 打开 <b>Settings/Preferences → Tools → AI Diff Commit</b>。
+</p>
+<ol>
+  <li>
+    Choose a <b>Provider</b> (OpenAI, Gemini, DeepSeek, OpenRouter, Ollama, Kimi,
+    DashScope, SiliconFlow, VolcEngine, Cloudflare, or a custom OpenAI-compatible endpoint).
+    / 选择 <b>Provider</b>（OpenAI、Gemini、DeepSeek、OpenRouter、Ollama、Kimi、
+    阿里云百炼、SiliconFlow、火山引擎、Cloudflare，或自定义 OpenAI 兼容端点）。
+  </li>
+  <li>
+    Enter your <b>API Key</b> (not required for local Ollama).
+    Optionally set <b>API URL</b>, <b>Model</b>, <b>Proxy</b>, and <b>Timeout</b>.
+    / 填写 <b>API Key</b>（本地 Ollama 可不填）。可按需设置 <b>API URL</b>、<b>Model</b>、
+    <b>Proxy</b>、<b>Timeout</b>。
+  </li>
+  <li>
+    Set <b>Language</b> for the generated message text (fills <code>{language}</code> in the prompt),
+    e.g. <code>zh-CN</code> or <code>en</code>.
+    / 设置生成文案语言 <b>Language</b>（填入提示词中的 <code>{language}</code>），
+    例如 <code>zh-CN</code> 或 <code>en</code>。
+  </li>
+  <li>
+    Click <b>Test Connection</b> to verify the endpoint, then <b>Apply</b>.
+    / 点击 <b>Test Connection</b> 验证连通性，然后 <b>Apply</b>。
+  </li>
+</ol>
+<p>
+  For Cloudflare Workers AI, replace <code>{account_id}</code> in the API URL with your real account ID.
+  / 使用 Cloudflare Workers AI 时，请把 API URL 中的 <code>{account_id}</code> 换成真实 Account ID。
+</p>
+
+<h2>4. Generate a commit message</h2>
+<ol>
+  <li>
+    Make some changes in a Git project and open the <b>Commit</b> tool window / dialog.
+    / 在 Git 项目中修改文件，打开 <b>Commit</b> 工具窗或提交对话框。
+  </li>
+  <li>
+    Select the changes (and unversioned files) you want to include.
+    Only selected items are sent as the diff.
+    / 勾选要纳入提交说明的变更（含 Unversioned）。只有勾选项会作为 diff 发送。
+  </li>
+  <li>
+    Click <b>AI Generate</b> on the commit message toolbar.
+    The message streams into the input box; click <b>Stop</b> to cancel.
+    / 点击提交说明工具栏上的 <b>AI Generate</b>。
+    文本会流式写入输入框；需要时可点 <b>Stop</b> 取消。
+  </li>
+</ol>
+
+<h2>5. Optional: customize the prompt</h2>
+<p>Prompt priority / 提示词优先级：</p>
+<ol>
+  <li>
+    Project file <code>commit-prompt.txt</code> in the repository root (highest priority).
+    / 仓库根目录的 <code>commit-prompt.txt</code>（最高优先级）。
+  </li>
+  <li>
+    Global prompt in <b>Settings → Tools → AI Diff Commit</b>.
+    / 设置页中的全局提示词。
+  </li>
+  <li>
+    Built-in default prompt (shown read-only in Settings; you can copy it into the global prompt).
+    / 内置默认提示词（设置页只读展示，可一键复制到全局提示词）。
+  </li>
+</ol>
+<p>
+  The system message uses placeholders <code>{branch}</code> and <code>{language}</code>;
+  the selected diff is sent as the user message.
+  / System 消息使用占位符 <code>{branch}</code>、<code>{language}</code>；勾选变更的 diff 作为 user 消息发送。
+</p>
+
+<h2>Complementary and conflicting plugins</h2>
+<p><b>Complementary / 互补</b></p>
+<ul>
+  <li>
+    Any Git workflow plugins or the built-in VCS / Git support — AI Diff Commit only writes the commit message;
+    it does not replace Git operations.
+    / 任意 Git 工作流插件或 IDE 内置 VCS/Git 支持——本插件只生成提交说明，不替代 Git 操作。
+  </li>
+  <li>
+    Local model runtimes such as <b>Ollama</b> if you prefer offline generation.
+    / 若希望本地离线生成，可配合 <b>Ollama</b> 等本地模型运行时。
+  </li>
+</ul>
+<p><b>Conflicting / 冲突</b></p>
+<ul>
+  <li>
+    No known hard conflicts. Other “AI commit message” plugins may add similar toolbar actions;
+    you can keep both installed, but use one at a time to avoid overwriting the same message box.
+    / 目前无已知硬冲突。其他同类「AI 提交说明」插件可能也会在工具栏加按钮；
+    可以同时安装，但建议一次只用其中一个，避免互相覆盖同一输入框。
+  </li>
+</ul>
+
+<h2>Need help?</h2>
+<p>
+  Source and issues:
+  <a href="https://github.com/AnkioTomas/commit">github.com/AnkioTomas/commit</a>
+  ·
+  <a href="https://github.com/AnkioTomas/commit/issues">GitHub Issues</a>
+</p>
+<p>
+  源码与问题反馈见上方仓库。若请求失败，可在 IDE 日志目录查看
+  <code>ai-commit-last-request.log</code>（不含 API Key）以便排查。
+</p>
