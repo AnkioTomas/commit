@@ -11,12 +11,10 @@
 </p>
 
 <p align="center">
-  <iframe width="384px" height="319px" src="https://plugins.jetbrains.com/embeddable/card/32987" title="AI Diff Commit Marketplace card"></iframe>
-  <br/>
-  <iframe width="245px" height="48px" src="https://plugins.jetbrains.com/embeddable/install/32987" title="Install AI Diff Commit"></iframe>
+  <a href="https://plugins.jetbrains.com/plugin/32987-ai-diff-commit"><img src="https://img.shields.io/jetbrains/plugin/d/32987-ai-diff-commit.svg?style=flat-square" alt="Downloads"></a>
+  <a href="https://plugins.jetbrains.com/plugin/32987-ai-diff-commit"><img src="https://img.shields.io/jetbrains/plugin/v/32987-ai-diff-commit.svg?style=flat-square" alt="Version"></a>
 </p>
-
-> Marketplace: [AI Diff Commit](https://plugins.jetbrains.com/plugin/32987-ai-diff-commit)（GitHub 预览可能不渲染 iframe，请打开页面或点上方徽章）
+<br>
 
 IntelliJ Platform 插件：基于 OpenAI 兼容接口，根据 Git 变更（含已勾选的 Unversioned 文件）流式生成 Commit Message。
 
