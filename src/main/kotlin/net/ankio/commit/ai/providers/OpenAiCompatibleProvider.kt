@@ -1,10 +1,10 @@
 package net.ankio.commit.ai.providers
 
 import com.google.gson.Gson
-import com.google.gson.JsonArray
-import com.google.gson.JsonObject
 import com.google.gson.JsonParser
+import com.intellij.openapi.diagnostic.Logger
 import net.ankio.commit.ai.AiCancelledException
+import net.ankio.commit.ai.AiRequestLogger
 import net.ankio.commit.ai.ChatMessage
 import net.ankio.commit.ai.SseParser
 import java.io.BufferedReader
@@ -28,9 +28,12 @@ import java.util.concurrent.atomic.AtomicBoolean
  * - [buildChatPayload]
  *
  * 流式：`POST /v1/chat/completions` + `stream:true`，响应按 SSE 解析。
+ *
+ * 日志：`idea.log` 搜 `AI HTTP`；不会打印 API Key。
  */
 abstract class OpenAiCompatibleProvider : AiProvider() {
     private val gson = Gson()
+    private val log = Logger.getInstance(javaClass)
 
     protected open fun modelsPath(): String = "/v1/models"
     protected open fun chatPath(): String = "/v1/chat/completions"
@@ -38,36 +41,27 @@ abstract class OpenAiCompatibleProvider : AiProvider() {
     /** 厂商额外请求头，例如 OpenRouter 的 Referer */
     protected open fun extraHeaders(): Map<String, String> = emptyMap()
 
-    protected open fun buildChatPayload(messages: List<ChatMessage>): JsonObject {
-        return JsonObject().apply {
-            addProperty("model", model())
-            addProperty("stream", true)
-            addProperty("temperature", 0.7)
-            val arr = JsonArray()
-            messages.forEach { msg ->
-                arr.add(JsonObject().apply {
-                    addProperty("role", msg.role)
-                    addProperty("content", msg.content)
-                })
-            }
-            add("messages", arr)
-        }
+    protected open fun buildChatPayload(messages: List<ChatMessage>): Any {
+        return ChatRequest(
+            model = model(),
+            stream = true,
+            temperature = 0.7,
+            messages = messages
+        )
     }
 
-    override fun listModels(): List<String> {
-        val apiKey = apiKey()
-        if (apiKey.isEmpty()) {
-            throw IllegalStateException("API Key is empty")
-        }
-        val base = apiUrl()
-        if (base.isEmpty()) {
-            throw IllegalStateException("API URL is empty")
-        }
+    protected data class ChatRequest(
+        val model: String,
+        val stream: Boolean,
+        val temperature: Double,
+        val messages: List<ChatMessage>
+    )
 
+    override fun listModels(): List<String> {
         val request = HttpRequest.newBuilder()
-            .uri(URI.create(base + modelsPath()))
+            .uri(URI.create(apiUrl() + modelsPath()))
             .timeout(Duration.ofSeconds(60))
-            .header("Authorization", "Bearer $apiKey")
+            .header("Authorization", "Bearer ${apiKey()}")
             .header("Accept", "application/json")
             .apply { extraHeaders().forEach { (k, v) -> header(k, v) } }
             .GET()
@@ -90,26 +84,28 @@ abstract class OpenAiCompatibleProvider : AiProvider() {
         cancelled: AtomicBoolean,
         onChunk: (String) -> Unit,
     ): String {
-        val apiKey = apiKey()
-        if (apiKey.isEmpty()) {
-            throw IllegalStateException("API Key is empty. Configure it in Settings → Tools → AI Commit.")
-        }
-        val base = apiUrl()
-        if (base.isEmpty()) {
-            throw IllegalStateException("API URL is empty. Configure it in Settings → Tools → AI Commit.")
-        }
-        if (model().isEmpty()) {
-            throw IllegalStateException("Model is empty. Configure it in Settings → Tools → AI Commit.")
-        }
+        val url = apiUrl() + chatPath()
+        val bodyJson = gson.toJson(buildChatPayload(messages))
+        val contentChars = messages.sumOf { it.content.length }
+        // 完整 body 写入 ai-commit-*.log；idea.log 只留 WARN 一行（含路径）
+        AiRequestLogger.logHttp(
+            provider = id.displayName,
+            model = model(),
+            url = url,
+            proxy = proxy(),
+            messageCount = messages.size,
+            contentChars = contentChars,
+            bodyJson = bodyJson,
+        )
 
         val request = HttpRequest.newBuilder()
-            .uri(URI.create(base + chatPath()))
+            .uri(URI.create(url))
             .timeout(Duration.ofMinutes(5))
-            .header("Authorization", "Bearer $apiKey")
+            .header("Authorization", "Bearer ${apiKey()}")
             .header("Content-Type", "application/json")
             .header("Accept", "text/event-stream")
             .apply { extraHeaders().forEach { (k, v) -> header(k, v) } }
-            .POST(HttpRequest.BodyPublishers.ofString(gson.toJson(buildChatPayload(messages)), StandardCharsets.UTF_8))
+            .POST(HttpRequest.BodyPublishers.ofString(bodyJson, StandardCharsets.UTF_8))
             .build()
 
         if (cancelled.get()) {
@@ -119,8 +115,10 @@ abstract class OpenAiCompatibleProvider : AiProvider() {
         val response = httpClient().send(request, HttpResponse.BodyHandlers.ofInputStream())
         if (response.statusCode() !in 200..299) {
             val err = response.body().bufferedReader(StandardCharsets.UTF_8).use { it.readText() }
+            log.warn("AI Commit: HTTP chatStream failed: HTTP ${response.statusCode()} ${err.take(500)}")
             throw IllegalStateException("Chat failed: HTTP ${response.statusCode()} ${err.take(500)}")
         }
+        log.warn("AI Commit: HTTP chatStream connected: HTTP ${response.statusCode()}")
 
         val parser = SseParser()
         val content = StringBuilder()

@@ -1,15 +1,12 @@
 You are generating a Git commit message for the AI Commit IntelliJ plugin.
 
-## Input
+## Context
 - Branch: {branch}
 - Language for the message text: {language}
-- Diff (may be truncated; treat `...(truncated)` as incomplete context):
-```
-{diff}
-```
+- The user message contains the code diff (it may be truncated; treat `...(truncated)` as incomplete context).
 
 ## Task
-Read the diff and write ONE commit message that explains what changed and why.
+Read the diff in the user message and write ONE commit message that explains what changed and why.
 Prefer substance over ceremony. If the diff is empty or unreadable, output exactly: `:wrench: update files`
 
 ## Format

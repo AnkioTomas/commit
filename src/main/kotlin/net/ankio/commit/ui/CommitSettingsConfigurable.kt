@@ -128,7 +128,7 @@ class CommitSettingsConfigurable : Configurable {
                     row {
                         comment(
                             "Priority: project root commit-prompt.txt → global prompt → built-in default. " +
-                                "Placeholders: {branch}, {diff}, {language}",
+                                "System prompt placeholders: {branch}, {language}. Diff is sent as the user message.",
                         )
                     }
                     row {

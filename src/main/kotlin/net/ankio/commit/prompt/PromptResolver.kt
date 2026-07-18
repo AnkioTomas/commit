@@ -14,7 +14,8 @@ import java.nio.file.Path
  * 2. Settings 里的全局提示词（非空）
  * 3. 插件内置 `resources/commit-prompt.txt`
  *
- * 模板里可用占位符：`{branch}` `{diff}` `{language}`，由 [net.ankio.commit.util.PromptTemplate] 替换。
+ * 模板作为 **system** 消息；可用占位符 `{branch}` `{language}`。
+ * `{diff}` 不会进 system（兼容旧模板时会替换成提示语），真实 diff 放在 **user** 消息。
  */
 object PromptResolver {
     private const val PROJECT_PROMPT_FILE = "commit-prompt.txt"

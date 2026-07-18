@@ -15,6 +15,7 @@ import com.intellij.openapi.vcs.FilePath
 import com.intellij.openapi.vcs.changes.Change
 import com.intellij.openapi.vcs.ui.CommitMessage
 import net.ankio.commit.ai.AiCancelledException
+import net.ankio.commit.ai.AiRequestLogger
 import net.ankio.commit.ai.ChatMessage
 import net.ankio.commit.ai.providers.AiProviders
 import net.ankio.commit.diff.DiffCollector
@@ -108,11 +109,32 @@ class GenerationSession {
                     indicator.text = "Calling AI…"
                     val template = PromptResolver.resolve(project)
                     val language = CommitSettings.getInstance().language
-                    val prompt = PromptTemplate.render(template, payload.branch, payload.diff, language)
+                    // system = 提示词模板；user = diff（及少量上下文）
+                    val chatPrompt = PromptTemplate.render(
+                        template = template,
+                        branch = payload.branch,
+                        diff = payload.diff,
+                        language = language,
+                        truncated = payload.truncated,
+                    )
+
+                    AiRequestLogger.logGeneration(
+                        branch = payload.branch,
+                        language = language,
+                        changeCount = changes.size,
+                        unversionedCount = unversioned.size,
+                        diffChars = payload.diff.length,
+                        truncated = payload.truncated,
+                        system = chatPrompt.system,
+                        user = chatPrompt.user,
+                    )
 
                     val accumulated = StringBuilder()
                     AiProviders.current().chatStream(
-                        messages = listOf(ChatMessage("user", prompt)),
+                        messages = listOf(
+                            ChatMessage("system", chatPrompt.system),
+                            ChatMessage("user", chatPrompt.user),
+                        ),
                         cancelled = cancelled,
                         onChunk = { delta ->
                             if (cancelled.get() || indicator.isCanceled) {
@@ -126,33 +148,26 @@ class GenerationSession {
                     )
 
                     streamUi.flush()
+                    AiRequestLogger.logResponse(accumulated.length)
 
                     if (cancelled.get() || indicator.isCanceled) {
                         throw ProcessCanceledException()
                     }
 
                     ApplicationManager.getApplication().invokeLater({
-                        if (cancelled.get()) {
-                            setIdle()
-                            return@invokeLater
-                        }
-                        setIdle()
+                        if (cancelled.get()) return@invokeLater
                         onDone()
                     }, uiModality)
-                } catch (_: AiCancelledException) {
-                    setIdle()
-                } catch (_: ProcessCanceledException) {
-                    cancelled.set(true)
-                    setIdle()
                 } catch (t: Throwable) {
-                    if (cancelled.get() || t is InterruptedException) {
-                        Thread.interrupted()
-                        setIdle()
+                    if (cancelled.get() || t is AiCancelledException || t is ProcessCanceledException || t is InterruptedException) {
+                        cancelled.set(true)
+                        if (t is InterruptedException) Thread.interrupted()
                         return
                     }
                     log.warn("AI commit generation failed", t)
                     finishWithError(uiModality, onError, t.message ?: t.toString())
                 } finally {
+                    setIdle()
                     indicatorRef.compareAndSet(indicator, null)
                 }
             }
@@ -170,7 +185,6 @@ class GenerationSession {
         message: String,
     ) {
         ApplicationManager.getApplication().invokeLater({
-            setIdle()
             onError(message)
         }, modality)
     }

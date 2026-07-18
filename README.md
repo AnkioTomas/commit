@@ -50,6 +50,26 @@ IntelliJ Platform 插件：基于 OpenAI 兼容接口，根据 Git 变更（含�
 > ./gradlew runIde
 > ```
 
+### 查看发给 AI 的日志
+
+完整请求写在 **独立文件**（与 `idea.log` 同目录，**不含 API Key**）：
+
+| 文件 | 内容 |
+|------|------|
+| `ai-commit-last-request.log` | 最近一次完整 prompt / HTTP body（每次覆盖） |
+| `ai-commit-requests.log` | 历史追加；超过约 2MB 轮换为 `.log.1`（只留一份备份） |
+| `idea.log` | 搜 `AI Commit:`（WARN 一行，带文件绝对路径） |
+
+**沙箱路径示例：**
+
+```text
+.intellijPlatform/sandbox/commit/IU-2025.2.6.2/log/ai-commit-last-request.log
+```
+
+打开方式：`Help → Show Log in Finder/Explorer`，同一文件夹里看上述文件。
+
+> 本插件 `require-restart="true"`：改代码后必须**关掉沙箱再 `./gradlew runIde`**，热替换不会加载新日志逻辑。
+
 ## 使用
 
 1. **Settings → Tools → AI Commit**
@@ -63,13 +83,20 @@ IntelliJ Platform 插件：基于 OpenAI 兼容接口，根据 Git 变更（含�
 
 ## 提示词
 
-占位符：
+请求结构：
+
+| 角色 | 内容 |
+|------|------|
+| `system` | 提示词模板（填 `{branch}` / `{language}`） |
+| `user` | 勾选变更的 diff（超长会截断） |
+
+模板占位符：
 
 | 占位符 | 含义 |
 |--------|------|
 | `{branch}` | 当前 Git 分支名 |
-| `{diff}` | 勾选变更的 diff（超长会截断） |
 | `{language}` | Settings 中的 Language（默认 `zh-CN`） |
+| `{diff}` | 旧模板兼容用；不会再嵌入 system，真实 diff 在 user |
 
 项目级示例：在仓库根目录创建 `commit-prompt.txt`，内容可参考插件内置模板（Settings 页只读展示，或仓库内 `src/main/resources/commit-prompt.txt`）。
 
