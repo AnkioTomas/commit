@@ -118,20 +118,23 @@ abstract class OpenAiCompatibleProvider : AiProvider() {
 
         val parser = SseParser()
         val content = StringBuilder()
+        // Small buffer + line reads so SSE frames surface promptly instead of waiting for 8KB fills.
         response.body().use { stream ->
-            BufferedReader(InputStreamReader(stream, StandardCharsets.UTF_8)).use { reader ->
-                val buf = CharArray(4096)
+            BufferedReader(InputStreamReader(stream, StandardCharsets.UTF_8), 256).use { reader ->
                 while (true) {
                     if (cancelled.get()) {
                         throw AiCancelledException()
                     }
-                    val n = reader.read(buf)
-                    if (n < 0) break
-                    if (n == 0) continue
-                    parser.process(String(buf, 0, n)) { delta ->
+                    val line = reader.readLine() ?: break
+                    parser.process(line + "\n") { delta ->
                         content.append(delta)
                         onChunk(delta)
                     }
+                }
+                // Flush any trailing event without a final blank separator.
+                parser.process("\n") { delta ->
+                    content.append(delta)
+                    onChunk(delta)
                 }
             }
         }
@@ -140,6 +143,7 @@ abstract class OpenAiCompatibleProvider : AiProvider() {
 
     protected fun httpClient(): HttpClient {
         val builder = HttpClient.newBuilder()
+            .version(HttpClient.Version.HTTP_1_1)
             .connectTimeout(Duration.ofSeconds(30))
             .followRedirects(HttpClient.Redirect.NORMAL)
 

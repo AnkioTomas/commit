@@ -63,10 +63,13 @@ class GenerationSession {
         state = GenerationState.Generating
         refreshActions()
 
-        val modality = ModalityState.stateForComponent(commitMessage.editorField)
+        // Must use ANY: Backgroundable progress modality would otherwise defer UI updates until finish.
+        val uiModality = ModalityState.any()
+        val streamUi = StreamCommitMessageUpdater(project, commitMessage, uiModality)
+
         ApplicationManager.getApplication().invokeLater({
             commitMessage.setCommitMessage("")
-        }, modality)
+        }, uiModality)
 
         ProgressManager.getInstance().run(object : Task.Backgroundable(
             project,
@@ -85,7 +88,7 @@ class GenerationSession {
 
                     val payload = DiffCollector.collect(project, changes, unversioned)
                     if (payload.diff.isBlank()) {
-                        finishWithError(modality, onError, "No selected changes to generate a commit message from.")
+                        finishWithError(uiModality, onError, "No selected changes to generate a commit message from.")
                         return
                     }
 
@@ -105,13 +108,11 @@ class GenerationSession {
                             accumulated.append(delta)
                             val text = accumulated.toString()
                             indicator.text2 = "Received ${text.length} characters"
-                            ApplicationManager.getApplication().invokeLater({
-                                if (!project.isDisposed) {
-                                    commitMessage.setCommitMessage(text)
-                                }
-                            }, modality)
+                            streamUi.publish(text)
                         },
                     )
+
+                    streamUi.flush()
 
                     if (cancelled.get() || indicator.isCanceled) {
                         throw ProcessCanceledException()
@@ -124,7 +125,7 @@ class GenerationSession {
                         }
                         setIdle()
                         onDone()
-                    }, modality)
+                    }, uiModality)
                 } catch (_: AiCancelledException) {
                     setIdle()
                 } catch (_: ProcessCanceledException) {
@@ -137,7 +138,7 @@ class GenerationSession {
                         return
                     }
                     log.warn("AI commit generation failed", t)
-                    finishWithError(modality, onError, t.message ?: t.toString())
+                    finishWithError(uiModality, onError, t.message ?: t.toString())
                 } finally {
                     indicatorRef.compareAndSet(indicator, null)
                 }
@@ -167,13 +168,54 @@ class GenerationSession {
     }
 
     private fun refreshActions() {
-        // Force toolbar presentations (Generate <-> Stop) to refresh immediately.
-        ApplicationManager.getApplication().invokeLater {
+        ApplicationManager.getApplication().invokeLater({
             ActivityTracker.getInstance().inc()
-        }
+        }, ModalityState.any())
     }
 
     companion object {
         fun getInstance(): GenerationSession = service()
+    }
+}
+
+/**
+ * Pushes streaming text onto the commit message field on the EDT without being blocked by
+ * progress modality. Coalesces bursts so the EDT is not flooded.
+ */
+private class StreamCommitMessageUpdater(
+    private val project: Project,
+    private val commitMessage: CommitMessage,
+    private val modality: ModalityState,
+) {
+    private val latest = AtomicReference<String?>(null)
+    private val scheduled = AtomicBoolean(false)
+
+    fun publish(text: String) {
+        latest.set(text)
+        scheduleFlush()
+    }
+
+    fun flush() {
+        scheduleFlush(force = true)
+    }
+
+    private fun scheduleFlush(force: Boolean = false) {
+        if (!force && !scheduled.compareAndSet(false, true)) {
+            return
+        }
+        if (force) {
+            scheduled.set(true)
+        }
+        ApplicationManager.getApplication().invokeLater({
+            scheduled.set(false)
+            val text = latest.get() ?: return@invokeLater
+            if (!project.isDisposed) {
+                commitMessage.setCommitMessage(text)
+            }
+            // A newer chunk may have arrived while we were applying this one.
+            if (latest.get() != text) {
+                scheduleFlush()
+            }
+        }, modality)
     }
 }

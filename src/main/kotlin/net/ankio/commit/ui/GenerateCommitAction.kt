@@ -10,7 +10,6 @@ import com.intellij.openapi.actionSystem.AnActionEvent
 import com.intellij.openapi.actionSystem.Presentation
 import com.intellij.openapi.options.ShowSettingsUtil
 import com.intellij.openapi.project.DumbAware
-import com.intellij.openapi.util.NlsActions
 import com.intellij.openapi.vcs.FilePath
 import com.intellij.openapi.vcs.VcsDataKeys
 import com.intellij.openapi.vcs.changes.Change
@@ -100,12 +99,8 @@ class GenerateCommitAction : AnAction(), DumbAware {
     }
 
     companion object {
-        @NlsActions.ActionText
         private const val GENERATE_TEXT = "AI Generate"
-
-        @NlsActions.ActionText
         private const val STOP_TEXT = "Stop"
-
         private val GENERATE_ICON: Icon = AllIcons.Actions.IntentionBulb
         private val STOP_ICON: Icon = AllIcons.Actions.Suspend
     }

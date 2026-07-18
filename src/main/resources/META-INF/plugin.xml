@@ -32,7 +32,8 @@
         <action id="net.ankio.commit.GenerateCommitAction"
                 class="net.ankio.commit.ui.GenerateCommitAction"
                 text="AI Generate"
-                description="Generate commit message with AI">
+                description="Generate commit message with AI"
+                icon="AllIcons.Actions.IntentionBulb">
             <add-to-group group-id="Vcs.MessageActionGroup" anchor="first"/>
         </action>
     </actions>
