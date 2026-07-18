@@ -6,3 +6,9 @@
 *.iml
 build/
 out/
+
+# Marketplace 签名私钥 / 证书（绝对不要提交）
+certs/
+*.pem
+*.crt
+private_encrypted.pem

@@ -38,4 +38,31 @@ intellijPlatform {
             url = providers.gradleProperty("pluginVendorUrl")
         }
     }
+
+    /**
+     * Marketplace 签名。
+     *
+     * 优先读本地 `certs/`（勿提交）：
+     * - certs/private.pem
+     * - certs/chain.crt
+     * 密码：环境变量 `PRIVATE_KEY_PASSWORD`
+     *
+     * 也可不用文件，直接用环境变量：
+     * - PRIVATE_KEY / CERTIFICATE_CHAIN / PRIVATE_KEY_PASSWORD
+     */
+    signing {
+        val privateKeyPem = layout.projectDirectory.file("certs/private.pem").asFile
+        val chainCrt = layout.projectDirectory.file("certs/chain.crt").asFile
+        if (privateKeyPem.isFile) {
+            privateKeyFile = privateKeyPem
+        } else {
+            privateKey = providers.environmentVariable("PRIVATE_KEY")
+        }
+        if (chainCrt.isFile) {
+            certificateChainFile = chainCrt
+        } else {
+            certificateChain = providers.environmentVariable("CERTIFICATE_CHAIN")
+        }
+        password = providers.environmentVariable("PRIVATE_KEY_PASSWORD")
+    }
 }
