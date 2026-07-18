@@ -25,6 +25,8 @@ import java.util.concurrent.atomic.AtomicBoolean
 import javax.swing.DefaultComboBoxModel
 import javax.swing.JButton
 import javax.swing.JComponent
+import javax.swing.JSpinner
+import javax.swing.SpinnerNumberModel
 
 /**
  * Settings → Tools → AI Commit。
@@ -47,6 +49,14 @@ class CommitSettingsConfigurable : Configurable {
     private val proxyField = JBTextField()
     private val modelCombo = ComboBox<String>().apply { isEditable = true }
     private val languageField = JBTextField()
+    private val timeoutSpinner = JSpinner(
+        SpinnerNumberModel(
+            CommitSettings.DEFAULT_TIMEOUT_SECONDS,
+            CommitSettings.MIN_TIMEOUT_SECONDS,
+            CommitSettings.MAX_TIMEOUT_SECONDS,
+            5,
+        ),
+    )
     private val globalPromptArea = JBTextArea(10, 60).apply {
         lineWrap = true
         wrapStyleWord = true
@@ -118,6 +128,17 @@ class CommitSettingsConfigurable : Configurable {
                         cell(languageField).align(AlignX.FILL)
                             .comment(CommitBundle.message("settings.language.comment"))
                     }
+                    row(CommitBundle.message("settings.timeout")) {
+                        cell(timeoutSpinner)
+                            .comment(
+                                CommitBundle.message(
+                                    "settings.timeout.comment",
+                                    CommitSettings.MIN_TIMEOUT_SECONDS,
+                                    CommitSettings.MAX_TIMEOUT_SECONDS,
+                                    CommitSettings.DEFAULT_TIMEOUT_SECONDS,
+                                ),
+                            )
+                    }
                     row {
                         cell(JButton(CommitBundle.message("settings.testConnection")).apply {
                             addActionListener { testConnection() }
@@ -163,6 +184,7 @@ class CommitSettingsConfigurable : Configurable {
             return true
         }
         if (languageField.text != settings.language) return true
+        if ((timeoutSpinner.value as Int) != settings.timeoutSeconds) return true
         if (globalPromptArea.text != settings.globalPrompt) return true
         for (provider in ProviderId.entries) {
             val ui = providerDrafts[provider] ?: continue
@@ -182,6 +204,7 @@ class CommitSettingsConfigurable : Configurable {
         saveCurrentProviderFields(loadedProvider)
         settings.currentProvider = ProviderId.fromDisplayName(providerCombo.selectedItem as String)
         settings.language = languageField.text.trim().ifEmpty { "zh-CN" }
+        settings.timeoutSeconds = timeoutSpinner.value as Int
         settings.globalPrompt = globalPromptArea.text
         for (provider in ProviderId.entries) {
             providerDrafts[provider]?.let { settings.setCredentials(provider, it) }
@@ -199,6 +222,7 @@ class CommitSettingsConfigurable : Configurable {
         loadedProvider = settings.currentProvider
         providerCombo.selectedItem = loadedProvider.displayName
         languageField.text = settings.language
+        timeoutSpinner.value = settings.timeoutSeconds
         globalPromptArea.text = settings.globalPrompt
         loadProviderFields(loadedProvider)
     }
@@ -235,13 +259,16 @@ class CommitSettingsConfigurable : Configurable {
         val draft = providerDrafts[provider] ?: return
         val previous = settings.credentials(provider).copy()
         val previousProvider = settings.currentProvider
+        val previousTimeout = settings.timeoutSeconds
         settings.setCredentials(provider, draft)
         settings.currentProvider = provider
+        settings.timeoutSeconds = timeoutSpinner.value as Int
         try {
             action(provider)
         } finally {
             settings.setCredentials(provider, previous)
             settings.currentProvider = previousProvider
+            settings.timeoutSeconds = previousTimeout
         }
     }
 

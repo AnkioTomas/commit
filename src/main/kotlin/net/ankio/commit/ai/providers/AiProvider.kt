@@ -41,6 +41,9 @@ abstract class AiProvider {
 
     fun proxy(): String = settings.credentials(id).proxy.trim()
 
+    /** AI 请求最大等待秒数（连接 + 完整流式响应） */
+    fun timeoutSeconds(): Int = settings.timeoutSeconds
+
     /** `GET {base}/v1/models` 一类接口，供设置页刷新模型列表 */
     abstract fun listModels(): List<String>
 

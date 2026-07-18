@@ -3,6 +3,7 @@ package net.ankio.commit.ai.providers
 import com.google.gson.Gson
 import com.google.gson.JsonParser
 import com.intellij.openapi.diagnostic.Logger
+import net.ankio.commit.CommitBundle
 import net.ankio.commit.ai.AiCancelledException
 import net.ankio.commit.ai.AiRequestLogger
 import net.ankio.commit.ai.ChatMessage
@@ -15,6 +16,7 @@ import java.net.URI
 import java.net.http.HttpClient
 import java.net.http.HttpRequest
 import java.net.http.HttpResponse
+import java.net.http.HttpTimeoutException
 import java.nio.charset.StandardCharsets
 import java.time.Duration
 import java.util.concurrent.atomic.AtomicBoolean
@@ -58,16 +60,21 @@ abstract class OpenAiCompatibleProvider : AiProvider() {
     )
 
     override fun listModels(): List<String> {
+        val timeout = timeoutSeconds()
         val request = HttpRequest.newBuilder()
             .uri(URI.create(apiUrl() + modelsPath()))
-            .timeout(Duration.ofSeconds(60))
+            .timeout(Duration.ofSeconds(timeout.toLong()))
             .header("Authorization", "Bearer ${apiKey()}")
             .header("Accept", "application/json")
             .apply { extraHeaders().forEach { (k, v) -> header(k, v) } }
             .GET()
             .build()
 
-        val response = httpClient().send(request, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8))
+        val response = try {
+            httpClient().send(request, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8))
+        } catch (e: HttpTimeoutException) {
+            throw IllegalStateException(CommitBundle.message("error.timeout", timeout), e)
+        }
         if (response.statusCode() !in 200..299) {
             throw IllegalStateException("List models failed: HTTP ${response.statusCode()} ${response.body().take(300)}")
         }
@@ -85,6 +92,7 @@ abstract class OpenAiCompatibleProvider : AiProvider() {
         onChunk: (String) -> Unit,
     ): String {
         val url = apiUrl() + chatPath()
+        val timeout = timeoutSeconds()
         val bodyJson = gson.toJson(buildChatPayload(messages))
         val contentChars = messages.sumOf { it.content.length }
         // 完整 body 写入 ai-commit-*.log；idea.log 只留 WARN 一行（含路径）
@@ -100,7 +108,7 @@ abstract class OpenAiCompatibleProvider : AiProvider() {
 
         val request = HttpRequest.newBuilder()
             .uri(URI.create(url))
-            .timeout(Duration.ofMinutes(5))
+            .timeout(Duration.ofSeconds(timeout.toLong()))
             .header("Authorization", "Bearer ${apiKey()}")
             .header("Content-Type", "application/json")
             .header("Accept", "text/event-stream")
@@ -112,13 +120,19 @@ abstract class OpenAiCompatibleProvider : AiProvider() {
             throw AiCancelledException()
         }
 
-        val response = httpClient().send(request, HttpResponse.BodyHandlers.ofInputStream())
+        // HttpRequest.timeout 对流式 ofInputStream 往往只管到响应头；读 body 另用墙钟截止
+        val deadlineNanos = System.nanoTime() + Duration.ofSeconds(timeout.toLong()).toNanos()
+        val response = try {
+            httpClient().send(request, HttpResponse.BodyHandlers.ofInputStream())
+        } catch (e: HttpTimeoutException) {
+            throw IllegalStateException(CommitBundle.message("error.timeout", timeout), e)
+        }
         if (response.statusCode() !in 200..299) {
             val err = response.body().bufferedReader(StandardCharsets.UTF_8).use { it.readText() }
             log.warn("AI Commit: HTTP chatStream failed: HTTP ${response.statusCode()} ${err.take(500)}")
             throw IllegalStateException("Chat failed: HTTP ${response.statusCode()} ${err.take(500)}")
         }
-        log.warn("AI Commit: HTTP chatStream connected: HTTP ${response.statusCode()}")
+        log.warn("AI Commit: HTTP chatStream connected: HTTP ${response.statusCode()} timeout=${timeout}s")
 
         val parser = SseParser()
         val content = StringBuilder()
@@ -128,6 +142,9 @@ abstract class OpenAiCompatibleProvider : AiProvider() {
                 while (true) {
                     if (cancelled.get()) {
                         throw AiCancelledException()
+                    }
+                    if (System.nanoTime() > deadlineNanos) {
+                        throw IllegalStateException(CommitBundle.message("error.timeout", timeout))
                     }
                     val line = reader.readLine() ?: break
                     parser.process(line + "\n") { delta ->
@@ -146,12 +163,14 @@ abstract class OpenAiCompatibleProvider : AiProvider() {
     }
 
     protected fun httpClient(): HttpClient {
+        val timeout = timeoutSeconds().toLong()
+        // 连接超时不超过总超时，且默认别拖太久
+        val connectSeconds = minOf(30L, timeout).coerceAtLeast(5L)
         // HTTP/1.1：部分代理对 HTTP/2 流式支持很差
         val builder = HttpClient.newBuilder()
             .version(HttpClient.Version.HTTP_1_1)
-            .connectTimeout(Duration.ofSeconds(30))
+            .connectTimeout(Duration.ofSeconds(connectSeconds))
             .followRedirects(HttpClient.Redirect.NORMAL)
-
         val proxySpec = proxy()
         if (proxySpec.isNotEmpty()) {
             parseProxy(proxySpec)?.let { builder.proxy(it) }

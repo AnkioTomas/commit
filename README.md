@@ -110,6 +110,7 @@ IntelliJ Platform 插件：基于 OpenAI 兼容接口，根据 Git 变更（含�
 | Model | 模型 ID，可手输或刷新后选择 |
 | Proxy | 可选，如 `http://127.0.0.1:7890` |
 | Language | 填入 `{language}` |
+| Timeout | AI 请求最长等待秒数（默认 300，范围 5–3600） |
 | Global Prompt | 无项目 `commit-prompt.txt` 时使用 |
 
 配置持久化在 IDE 应用级存储（`aiCommitSettings.xml`），不是项目文件。

@@ -26,6 +26,11 @@ class CommitSettings : PersistentStateComponent<CommitSettings.State> {
         var globalPrompt: String = "",
         /** 填进提示词模板的 {language} */
         var language: String = "zh-CN",
+        /**
+         * AI 请求最大等待秒数（连接 + 流式读完）。
+         * 旧配置缺字段时 Gson/XML 反序列化用默认 300，不破坏已有用户。
+         */
+        var timeoutSeconds: Int = DEFAULT_TIMEOUT_SECONDS,
     )
 
     private var state = State()
@@ -54,6 +59,13 @@ class CommitSettings : PersistentStateComponent<CommitSettings.State> {
             state.language = value
         }
 
+    /** 已夹紧到 [MIN_TIMEOUT_SECONDS]..[MAX_TIMEOUT_SECONDS] */
+    var timeoutSeconds: Int
+        get() = state.timeoutSeconds.coerceIn(MIN_TIMEOUT_SECONDS, MAX_TIMEOUT_SECONDS)
+        set(value) {
+            state.timeoutSeconds = value.coerceIn(MIN_TIMEOUT_SECONDS, MAX_TIMEOUT_SECONDS)
+        }
+
     fun credentials(provider: ProviderId = currentProvider): ProviderCredentials {
         return when (provider) {
             ProviderId.ChatGPT -> state.chatgpt
@@ -71,6 +83,10 @@ class CommitSettings : PersistentStateComponent<CommitSettings.State> {
     }
 
     companion object {
+        const val DEFAULT_TIMEOUT_SECONDS = 300
+        const val MIN_TIMEOUT_SECONDS = 5
+        const val MAX_TIMEOUT_SECONDS = 3600
+
         fun getInstance(): CommitSettings = service()
     }
 }
