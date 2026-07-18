@@ -1,37 +1,33 @@
 package net.ankio.commit.ui
 
+import com.intellij.icons.AllIcons
+import com.intellij.ide.ActivityTracker
 import com.intellij.notification.NotificationGroupManager
 import com.intellij.notification.NotificationType
 import com.intellij.openapi.actionSystem.ActionUpdateThread
 import com.intellij.openapi.actionSystem.AnAction
 import com.intellij.openapi.actionSystem.AnActionEvent
+import com.intellij.openapi.actionSystem.Presentation
 import com.intellij.openapi.options.ShowSettingsUtil
 import com.intellij.openapi.project.DumbAware
+import com.intellij.openapi.util.NlsActions
+import com.intellij.openapi.vcs.FilePath
 import com.intellij.openapi.vcs.VcsDataKeys
 import com.intellij.openapi.vcs.changes.Change
 import com.intellij.openapi.vcs.ui.CommitMessage
 import com.intellij.vcs.commit.CommitWorkflowUi
 import net.ankio.commit.generate.GenerationSession
 import net.ankio.commit.settings.CommitSettings
+import javax.swing.Icon
 
 class GenerateCommitAction : AnAction(), DumbAware {
 
-    override fun getActionUpdateThread(): ActionUpdateThread = ActionUpdateThread.BGT
+    override fun getActionUpdateThread(): ActionUpdateThread = ActionUpdateThread.EDT
 
     override fun update(e: AnActionEvent) {
         val commitMessage = e.getData(VcsDataKeys.COMMIT_MESSAGE_CONTROL) as? CommitMessage
-        val generating = GenerationSession.getInstance().isGenerating()
         e.presentation.isEnabledAndVisible = commitMessage != null
-        e.presentation.text = if (generating) {
-            "Stop AI Generate"
-        } else {
-            "AI Generate"
-        }
-        e.presentation.description = if (generating) {
-            "Stop generating commit message"
-        } else {
-            "Generate commit message with AI"
-        }
+        applyPresentation(e.presentation, GenerationSession.getInstance().isGenerating())
     }
 
     override fun actionPerformed(e: AnActionEvent) {
@@ -41,6 +37,8 @@ class GenerateCommitAction : AnAction(), DumbAware {
 
         if (session.isGenerating()) {
             session.stop()
+            applyPresentation(e.presentation, generating = false)
+            ActivityTracker.getInstance().inc()
             return
         }
 
@@ -52,12 +50,16 @@ class GenerateCommitAction : AnAction(), DumbAware {
             return
         }
 
-        val changes = resolveChanges(e)
+        // Immediate visual feedback before background work starts.
+        applyPresentation(e.presentation, generating = true)
+        ActivityTracker.getInstance().inc()
+
+        val (changes, unversioned) = resolveSelection(e)
         session.start(
             project = project,
             commitMessage = commitMessage,
             changes = changes,
-            onStateChanged = { },
+            unversioned = unversioned,
             onError = { message ->
                 notify(project, message, NotificationType.ERROR)
             },
@@ -67,14 +69,27 @@ class GenerateCommitAction : AnAction(), DumbAware {
         )
     }
 
-    private fun resolveChanges(e: AnActionEvent): Collection<Change> {
+    private fun applyPresentation(presentation: Presentation, generating: Boolean) {
+        if (generating) {
+            presentation.text = STOP_TEXT
+            presentation.description = "Stop generating commit message"
+            presentation.icon = STOP_ICON
+        } else {
+            presentation.text = GENERATE_TEXT
+            presentation.description = "Generate commit message with AI"
+            presentation.icon = GENERATE_ICON
+        }
+    }
+
+    private fun resolveSelection(e: AnActionEvent): Pair<Collection<Change>, Collection<FilePath>> {
         val workflowUi = e.getData(VcsDataKeys.COMMIT_WORKFLOW_UI) as? CommitWorkflowUi
         if (workflowUi != null) {
-            return workflowUi.getIncludedChanges()
+            return workflowUi.getIncludedChanges() to workflowUi.getIncludedUnversionedFiles()
         }
-        e.getData(VcsDataKeys.SELECTED_CHANGES)?.let { return it.toList() }
-        e.getData(VcsDataKeys.CHANGES)?.let { return it.toList() }
-        return emptyList()
+        val changes = e.getData(VcsDataKeys.SELECTED_CHANGES)?.toList()
+            ?: e.getData(VcsDataKeys.CHANGES)?.toList()
+            ?: emptyList()
+        return changes to emptyList()
     }
 
     private fun notify(project: com.intellij.openapi.project.Project, content: String, type: NotificationType) {
@@ -82,5 +97,16 @@ class GenerateCommitAction : AnAction(), DumbAware {
             .getNotificationGroup("AI Commit")
             .createNotification(content, type)
             .notify(project)
+    }
+
+    companion object {
+        @NlsActions.ActionText
+        private const val GENERATE_TEXT = "AI Generate"
+
+        @NlsActions.ActionText
+        private const val STOP_TEXT = "Stop"
+
+        private val GENERATE_ICON: Icon = AllIcons.Actions.IntentionBulb
+        private val STOP_ICON: Icon = AllIcons.Actions.Suspend
     }
 }
