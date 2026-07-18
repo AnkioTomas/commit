@@ -15,6 +15,7 @@ kotlin {
 dependencies {
     intellijPlatform {
         intellijIdea(providers.gradleProperty("platformVersion"))
+        bundledPlugin("Git4Idea")
         testFramework(TestFrameworkType.Platform)
     }
 

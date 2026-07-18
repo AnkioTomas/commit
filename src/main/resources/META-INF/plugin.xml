@@ -1,13 +1,39 @@
 <!-- Plugin Configuration File. Read more: https://plugins.jetbrains.com/docs/intellij/plugin-configuration-file.html -->
-<idea-plugin>
+<!-- Application services/actions are not dynamically unloadable; avoid hot-reload assertion in runIde. -->
+<idea-plugin require-restart="true">
     <id>net.ankio.commit</id>
     <name>Commit</name>
     <vendor>ankio</vendor>
     <description><![CDATA[
         <p>AI-assisted Git commit message generation for IntelliJ-based IDEs.</p>
+        <ul>
+            <li>Uses project root <code>commit-prompt.txt</code> when present, otherwise global prompt</li>
+            <li>OpenAI-compatible streaming generation with stop support</li>
+            <li>Generate button in the VCS Commit message toolbar</li>
+        </ul>
     ]]></description>
 
     <depends>com.intellij.modules.platform</depends>
+    <depends>com.intellij.modules.vcs</depends>
+    <depends>Git4Idea</depends>
 
     <resource-bundle>messages.CommitBundle</resource-bundle>
+
+    <extensions defaultExtensionNs="com.intellij">
+        <applicationConfigurable
+                parentId="tools"
+                instance="net.ankio.commit.ui.CommitSettingsConfigurable"
+                id="net.ankio.commit.settings"
+                displayName="AI Commit"/>
+        <notificationGroup id="AI Commit" displayType="BALLOON"/>
+    </extensions>
+
+    <actions>
+        <action id="net.ankio.commit.GenerateCommitAction"
+                class="net.ankio.commit.ui.GenerateCommitAction"
+                text="AI Generate"
+                description="Generate commit message with AI">
+            <add-to-group group-id="Vcs.MessageActionGroup" anchor="first"/>
+        </action>
+    </actions>
 </idea-plugin>

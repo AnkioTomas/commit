@@ -1,0 +1,18 @@
+package net.ankio.commit.ai.providers
+
+import net.ankio.commit.settings.ProviderId
+
+class OpenRouterProvider : OpenAiCompatibleProvider() {
+    override val id: ProviderId = ProviderId.OpenRouter
+
+    override fun defaultApiUrl(): String = "https://openrouter.ai/api"
+
+    override fun defaultModel(): String = "openrouter/auto"
+
+    override fun createKeyUri(): String = "https://openrouter.ai/keys"
+
+    override fun extraHeaders(): Map<String, String> = mapOf(
+        "HTTP-Referer" to "https://github.com/ankio/commit",
+        "X-Title" to "AI Commit",
+    )
+}
