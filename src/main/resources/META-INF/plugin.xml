@@ -1,9 +1,36 @@
 <!-- Plugin Configuration File. Read more: https://plugins.jetbrains.com/docs/intellij/plugin-configuration-file.html -->
-<!-- 动态插件：不设 require-restart，启用/禁用/更新无需重启 IDE（所用 EP 均为 dynamic）。 -->
-<idea-plugin>
+<!-- 动态插件：不设 require-restart，启用/禁用/更新无需重启 IDE。 -->
+<idea-plugin url="https://github.com/AnkioTomas/commit">
     <id>net.ankio.commit</id>
-    <name>Commit</name>
-    <vendor>ankio</vendor>
+    <name>AI Commit</name>
+    <vendor url="https://github.com/AnkioTomas/commit">AnkioTomas</vendor>
+
+    <description><![CDATA[
+        <p>Generate Git commit messages from your selected changes with AI.</p>
+        <ul>
+            <li>Streamed output into the Commit message box, with Stop support</li>
+            <li>Many providers: OpenAI, Gemini, DeepSeek, OpenRouter, Ollama, Kimi, DashScope, SiliconFlow, VolcEngine, Cloudflare, and custom OpenAI-compatible endpoints</li>
+            <li>Prompt priority: project <code>commit-prompt.txt</code> → global prompt → built-in default</li>
+            <li>Uses only changes and unversioned files selected in the Commit UI</li>
+        </ul>
+        <p>
+            Source: <a href="https://github.com/AnkioTomas/commit">github.com/AnkioTomas/commit</a>
+            · Issues: <a href="https://github.com/AnkioTomas/commit/issues">GitHub Issues</a>
+        </p>
+    ]]></description>
+
+    <change-notes><![CDATA[
+        <h3>0.1.0</h3>
+        <ul>
+            <li>Initial release</li>
+            <li>AI Generate / Stop on the VCS Commit message toolbar</li>
+            <li>Streaming commit message generation</li>
+            <li>Multiple AI providers (OpenAI-compatible + Gemini)</li>
+            <li>Project / global / built-in prompt resolution</li>
+            <li>Configurable request timeout and i18n (en / zh-CN)</li>
+            <li>Dynamic plugin (enable / disable without IDE restart)</li>
+        </ul>
+    ]]></change-notes>
 
     <depends>com.intellij.modules.platform</depends>
     <depends>com.intellij.modules.vcs</depends>

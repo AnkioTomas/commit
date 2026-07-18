@@ -28,8 +28,14 @@ intellijPlatform {
         name = providers.gradleProperty("pluginName")
         version = providers.gradleProperty("pluginVersion")
 
+        // description / change-notes 以 plugin.xml 为准（Marketplace 直接抽取）
         ideaVersion {
             sinceBuild = providers.gradleProperty("pluginSinceBuild")
+        }
+
+        vendor {
+            name = providers.gradleProperty("pluginVendor")
+            url = providers.gradleProperty("pluginVendorUrl")
         }
     }
 }

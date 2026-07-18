@@ -39,6 +39,16 @@ class DynamicPluginDescriptorTest {
         assertTrue(xml.contains("""id="net.ankio.commit.GenerateCommitAction""""))
     }
 
+    @Test
+    fun marketplaceMetadataPresent() {
+        val xml = pluginXml()
+        assertTrue(xml.contains("<name>AI Commit</name>"))
+        assertTrue(xml.contains("<description>"))
+        assertTrue(xml.contains("<change-notes>"))
+        assertTrue(xml.contains("AnkioTomas"))
+        assertTrue(xml.contains("https://github.com/AnkioTomas/commit"))
+    }
+
     private fun pluginXml(): String {
         val candidates = listOf(
             File("src/main/resources/META-INF/plugin.xml"),

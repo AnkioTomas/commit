@@ -10,7 +10,7 @@ IntelliJ Platform 插件：基于 OpenAI 兼容接口，根据 Git 变更（含�
 
 - Commit 消息工具栏 **AI Generate**，一键生成提交说明
 - **流式输出**到 Commit 输入框；生成中按钮变为红色 **Stop**，右下角显示进度条
-- 支持 **ChatGPT / OpenRouter / Custom**（任意 OpenAI 兼容端点）
+- 多家供应商：OpenAI / Gemini / DeepSeek / OpenRouter / Ollama / Kimi / 阿里云百炼 / SiliconFlow / 火山引擎 / Cloudflare / 自定义 OpenAI 兼容端点
 - 提示词优先级：
   1. 项目根目录 `commit-prompt.txt`
   2. 设置里的全局提示词
@@ -139,4 +139,4 @@ docs/logo.png                   README 用图
 
 ## License
 
-按仓库实际许可证为准；未声明时默认仅供个人/项目内部使用。
+[MIT](LICENSE) © AnkioTomas
