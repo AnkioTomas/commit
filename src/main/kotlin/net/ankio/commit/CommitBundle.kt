@@ -1,6 +1,7 @@
 package net.ankio.commit
 
 import com.intellij.DynamicBundle
+import org.jetbrains.annotations.Nls
 import org.jetbrains.annotations.NonNls
 import org.jetbrains.annotations.PropertyKey
 
@@ -8,11 +9,12 @@ import org.jetbrains.annotations.PropertyKey
 private const val BUNDLE = "messages.CommitBundle"
 
 /**
- * 国际化文案入口，对应 `messages/CommitBundle.properties`。
- * 目前文案大多写死在 UI 里；需要多语言时走这个 Bundle。
+ * UI 文案入口：`messages/CommitBundle*.properties`。
+ * IDE 语言为中文时加载 `CommitBundle_zh_CN`，否则用默认英文包。
  */
 object CommitBundle : DynamicBundle(BUNDLE) {
 
+    @Nls
     @JvmStatic
     fun message(@PropertyKey(resourceBundle = BUNDLE) key: String, vararg params: Any): String =
         getMessage(key, *params)

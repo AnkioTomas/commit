@@ -4,14 +4,6 @@
     <id>net.ankio.commit</id>
     <name>Commit</name>
     <vendor>ankio</vendor>
-    <description><![CDATA[
-        <p>AI-assisted Git commit message generation for IntelliJ-based IDEs.</p>
-        <ul>
-            <li>Uses project root <code>commit-prompt.txt</code> when present, otherwise global prompt</li>
-            <li>OpenAI-compatible streaming generation with stop support</li>
-            <li>Generate button in the VCS Commit message toolbar</li>
-        </ul>
-    ]]></description>
 
     <depends>com.intellij.modules.platform</depends>
     <depends>com.intellij.modules.vcs</depends>
@@ -24,15 +16,14 @@
                 parentId="tools"
                 instance="net.ankio.commit.ui.CommitSettingsConfigurable"
                 id="net.ankio.commit.settings"
-                displayName="AI Commit"/>
-        <notificationGroup id="AI Commit" displayType="BALLOON"/>
+                bundle="messages.CommitBundle"
+                key="settings.displayName"/>
+        <notificationGroup id="AI Commit" displayType="BALLOON" key="settings.displayName"/>
     </extensions>
 
     <actions>
         <action id="net.ankio.commit.GenerateCommitAction"
                 class="net.ankio.commit.ui.GenerateCommitAction"
-                text="AI Generate"
-                description="Generate commit message with AI"
                 icon="/icons/aiCommit.svg">
             <add-to-group group-id="Vcs.MessageActionGroup" anchor="first"/>
         </action>

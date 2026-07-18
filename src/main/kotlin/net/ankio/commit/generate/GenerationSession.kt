@@ -14,6 +14,7 @@ import com.intellij.openapi.project.Project
 import com.intellij.openapi.vcs.FilePath
 import com.intellij.openapi.vcs.changes.Change
 import com.intellij.openapi.vcs.ui.CommitMessage
+import net.ankio.commit.CommitBundle
 import net.ankio.commit.ai.AiCancelledException
 import net.ankio.commit.ai.AiRequestLogger
 import net.ankio.commit.ai.ChatMessage
@@ -87,13 +88,13 @@ class GenerationSession {
 
         ProgressManager.getInstance().run(object : Task.Backgroundable(
             project,
-            "AI Commit: generating message…",
+            CommitBundle.message("progress.title"),
             /* canBeCancelled = */ true,
         ) {
             override fun run(indicator: ProgressIndicator) {
                 indicatorRef.set(indicator)
                 indicator.isIndeterminate = true
-                indicator.text = "Preparing diff…"
+                indicator.text = CommitBundle.message("progress.preparingDiff")
 
                 try {
                     if (cancelled.get() || indicator.isCanceled) {
@@ -102,11 +103,11 @@ class GenerationSession {
 
                     val payload = DiffCollector.collect(project, changes, unversioned)
                     if (payload.diff.isBlank()) {
-                        finishWithError(uiModality, onError, "No selected changes to generate a commit message from.")
+                        finishWithError(uiModality, onError, CommitBundle.message("error.noChanges"))
                         return
                     }
 
-                    indicator.text = "Calling AI…"
+                    indicator.text = CommitBundle.message("progress.callingAi")
                     val template = PromptResolver.resolve(project)
                     val language = CommitSettings.getInstance().language
                     // system = 提示词模板；user = diff（及少量上下文）
@@ -142,7 +143,7 @@ class GenerationSession {
                             }
                             accumulated.append(delta)
                             val text = accumulated.toString()
-                            indicator.text2 = "Received ${text.length} characters"
+                            indicator.text2 = CommitBundle.message("progress.receivedChars", text.length)
                             streamUi.publish(text)
                         },
                     )

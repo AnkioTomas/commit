@@ -13,6 +13,7 @@ import com.intellij.ui.components.JBTextField
 import com.intellij.ui.dsl.builder.AlignX
 import com.intellij.ui.dsl.builder.panel
 import com.intellij.util.ui.JBUI
+import net.ankio.commit.CommitBundle
 import net.ankio.commit.ai.ChatMessage
 import net.ankio.commit.ai.providers.AiProviders
 import net.ankio.commit.prompt.PromptResolver
@@ -49,7 +50,7 @@ class CommitSettingsConfigurable : Configurable {
     private val globalPromptArea = JBTextArea(10, 60).apply {
         lineWrap = true
         wrapStyleWord = true
-        emptyText.text = "Leave empty to use the built-in default prompt below"
+        emptyText.text = CommitBundle.message("settings.prompt.empty")
     }
     /** 内置 commit-prompt.txt，只读展示 */
     private val defaultPromptArea = JBTextArea(10, 60).apply {
@@ -63,7 +64,7 @@ class CommitSettingsConfigurable : Configurable {
     /** 防止连续狂点 Test Connection */
     private var testing = false
 
-    override fun getDisplayName(): String = "AI Commit"
+    override fun getDisplayName(): String = CommitBundle.message("settings.displayName")
 
     override fun createComponent(): JComponent {
         if (panel == null) {
@@ -78,13 +79,13 @@ class CommitSettingsConfigurable : Configurable {
                 }
             }
             panel = panel {
-                group("Provider") {
-                    row("Provider:") {
+                group(CommitBundle.message("settings.group.provider")) {
+                    row(CommitBundle.message("settings.provider")) {
                         cell(providerCombo).align(AlignX.FILL)
                     }
-                    row("API Key:") {
+                    row(CommitBundle.message("settings.apiKey")) {
                         cell(apiKeyField).align(AlignX.FILL)
-                        cell(JButton("Get API Key").apply {
+                        cell(JButton(CommitBundle.message("settings.getApiKey")).apply {
                             addActionListener {
                                 val provider = ProviderId.fromDisplayName(providerCombo.selectedItem as String)
                                 val uri = AiProviders.of(provider).createKeyUri()
@@ -92,44 +93,41 @@ class CommitSettingsConfigurable : Configurable {
                                 else {
                                     Messages.showInfoMessage(
                                         providerCombo,
-                                        "No default key URL for Custom provider.",
-                                        "AI Commit",
+                                        CommitBundle.message("settings.noCustomKeyUrl"),
+                                        CommitBundle.message("settings.displayName"),
                                     )
                                 }
                             }
                         })
                     }
-                    row("API URL:") {
+                    row(CommitBundle.message("settings.apiUrl")) {
                         cell(apiUrlField).align(AlignX.FILL)
-                            .comment("Leave empty to use provider default")
+                            .comment(CommitBundle.message("settings.apiUrl.comment"))
                     }
-                    row("Proxy:") {
+                    row(CommitBundle.message("settings.proxy")) {
                         cell(proxyField).align(AlignX.FILL)
-                            .comment("Optional. Example: http://127.0.0.1:7890")
+                            .comment(CommitBundle.message("settings.proxy.comment"))
                     }
-                    row("Model:") {
+                    row(CommitBundle.message("settings.model")) {
                         cell(modelCombo).align(AlignX.FILL)
-                        cell(JButton("Refresh Models").apply {
+                        cell(JButton(CommitBundle.message("settings.refreshModels")).apply {
                             addActionListener { refreshModels() }
                         })
                     }
-                    row("Language:") {
+                    row(CommitBundle.message("settings.language")) {
                         cell(languageField).align(AlignX.FILL)
-                            .comment("Fills {language} in the prompt template")
+                            .comment(CommitBundle.message("settings.language.comment"))
                     }
                     row {
-                        cell(JButton("Test Connection").apply {
+                        cell(JButton(CommitBundle.message("settings.testConnection")).apply {
                             addActionListener { testConnection() }
                         })
-                            .comment("Sends a tiny chat request with the form values above (not yet applied)")
+                            .comment(CommitBundle.message("settings.testConnection.comment"))
                     }
                 }
-                group("Global Prompt") {
+                group(CommitBundle.message("settings.group.globalPrompt")) {
                     row {
-                        comment(
-                            "Priority: project root commit-prompt.txt → global prompt → built-in default. " +
-                                "System prompt placeholders: {branch}, {language}. Diff is sent as the user message.",
-                        )
+                        comment(CommitBundle.message("settings.globalPrompt.comment"))
                     }
                     row {
                         cell(JBScrollPane(globalPromptArea).apply {
@@ -138,20 +136,20 @@ class CommitSettingsConfigurable : Configurable {
                         }).align(AlignX.FILL)
                     }
                     row {
-                        cell(JButton("Copy Built-in Default into Global Prompt").apply {
+                        cell(JButton(CommitBundle.message("settings.copyBuiltinPrompt")).apply {
                             addActionListener {
                                 globalPromptArea.text = PromptResolver.bundledPrompt()
                             }
                         })
                     }
                 }
-                group("Built-in Default Prompt (read-only)") {
+                group(CommitBundle.message("settings.group.defaultPrompt")) {
                     row {
                         cell(JBScrollPane(defaultPromptArea).apply {
                             preferredSize = Dimension(500, 200)
                             border = JBUI.Borders.empty()
                         }).align(AlignX.FILL)
-                            .comment("Used when neither project commit-prompt.txt nor global prompt is set")
+                            .comment(CommitBundle.message("settings.defaultPrompt.comment"))
                     }
                 }
             }
@@ -251,6 +249,7 @@ class CommitSettingsConfigurable : Configurable {
         val parent = panel ?: return
         // Settings 是模态窗：必须绑到该窗的 ModalityState，否则弹窗会等关掉设置才出现
         val modality = ModalityState.stateForComponent(parent)
+        val title = CommitBundle.message("settings.displayName")
 
         ApplicationManager.getApplication().executeOnPooledThread {
             try {
@@ -265,11 +264,15 @@ class CommitSettingsConfigurable : Configurable {
                         current.isNotEmpty() -> modelCombo.selectedItem = current
                         models.isNotEmpty() -> modelCombo.selectedItem = models.first()
                     }
-                    Messages.showInfoMessage(parent, "Loaded ${models.size} models.", "AI Commit")
+                    Messages.showInfoMessage(
+                        parent,
+                        CommitBundle.message("settings.models.loaded", models.size),
+                        title,
+                    )
                 }, modality)
             } catch (t: Throwable) {
                 ApplicationManager.getApplication().invokeLater({
-                    Messages.showErrorDialog(parent, t.message ?: t.toString(), "AI Commit")
+                    Messages.showErrorDialog(parent, t.message ?: t.toString(), title)
                 }, modality)
             }
         }
@@ -283,6 +286,7 @@ class CommitSettingsConfigurable : Configurable {
         }
         testing = true
         val modality = ModalityState.stateForComponent(parent)
+        val title = CommitBundle.message("settings.displayName")
 
         ApplicationManager.getApplication().executeOnPooledThread {
             try {
@@ -304,11 +308,13 @@ class CommitSettingsConfigurable : Configurable {
                 }
                 ApplicationManager.getApplication().invokeLater({
                     testing = false
-                    val preview = reply.ifEmpty { "(empty response)" }.take(500)
+                    val preview = reply.ifEmpty {
+                        CommitBundle.message("settings.connection.emptyReply")
+                    }.take(500)
                     Messages.showInfoMessage(
                         parent,
-                        "Connection OK.\n\nModel: $modelName\nReply:\n$preview",
-                        "AI Commit",
+                        CommitBundle.message("settings.connection.ok", modelName, preview),
+                        title,
                     )
                 }, modality)
             } catch (t: Throwable) {
@@ -316,8 +322,8 @@ class CommitSettingsConfigurable : Configurable {
                     testing = false
                     Messages.showErrorDialog(
                         parent,
-                        "Connection failed:\n${t.message ?: t}",
-                        "AI Commit",
+                        CommitBundle.message("settings.connection.failed", t.message ?: t),
+                        title,
                     )
                 }, modality)
             }

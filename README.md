@@ -132,7 +132,7 @@ src/main/resources/
   META-INF/pluginIcon_dark.svg
   icons/aiCommit.svg            Commit 工具栏按钮图标
   commit-prompt.txt             内置默认提示词
-  messages/
+  messages/CommitBundle*.properties  UI 文案（默认英文 + zh_CN）
 logo/                           原始品牌素材
 docs/logo.png                   README 用图
 ```

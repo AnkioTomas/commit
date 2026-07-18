@@ -16,6 +16,7 @@ import com.intellij.openapi.vcs.VcsDataKeys
 import com.intellij.openapi.vcs.changes.Change
 import com.intellij.openapi.vcs.ui.CommitMessage
 import com.intellij.vcs.commit.CommitWorkflowUi
+import net.ankio.commit.CommitBundle
 import net.ankio.commit.generate.GenerationSession
 import net.ankio.commit.settings.CommitSettings
 import javax.swing.Icon
@@ -57,7 +58,7 @@ class GenerateCommitAction : AnAction(), DumbAware {
         val settings = CommitSettings.getInstance()
         val key = settings.credentials().apiKey.trim()
         if (key.isEmpty()) {
-            notify(project, "Configure API Key in Settings → Tools → AI Commit.", NotificationType.WARNING)
+            notify(project, CommitBundle.message("error.noApiKey"), NotificationType.WARNING)
             ShowSettingsUtil.getInstance().showSettingsDialog(project, CommitSettingsConfigurable::class.java)
             return
         }
@@ -76,19 +77,19 @@ class GenerateCommitAction : AnAction(), DumbAware {
                 notify(project, message, NotificationType.ERROR)
             },
             onDone = {
-                notify(project, "Commit message generated.", NotificationType.INFORMATION)
+                notify(project, CommitBundle.message("notify.done"), NotificationType.INFORMATION)
             },
         )
     }
 
     private fun applyPresentation(presentation: Presentation, generating: Boolean) {
         if (generating) {
-            presentation.text = STOP_TEXT
-            presentation.description = "Stop generating commit message"
+            presentation.text = CommitBundle.message("action.stop")
+            presentation.description = CommitBundle.message("action.stop.description")
             presentation.icon = STOP_ICON
         } else {
-            presentation.text = GENERATE_TEXT
-            presentation.description = "Generate commit message with AI"
+            presentation.text = CommitBundle.message("action.generate")
+            presentation.description = CommitBundle.message("action.generate.description")
             presentation.icon = GENERATE_ICON
         }
     }
@@ -113,8 +114,6 @@ class GenerateCommitAction : AnAction(), DumbAware {
     }
 
     companion object {
-        private const val GENERATE_TEXT = "AI Generate"
-        private const val STOP_TEXT = "Stop"
         private val GENERATE_ICON: Icon =
             IconLoader.getIcon("/icons/aiCommit.svg", GenerateCommitAction::class.java)
         private val STOP_ICON: Icon = AllIcons.Actions.Suspend
