@@ -20,8 +20,14 @@ import java.time.Duration
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
- * Shared OpenAI-compatible HTTP/SSE implementation.
- * Subclasses only supply defaults; override paths/headers/payload when a vendor diverges.
+ * OpenAI 兼容协议的公共实现（ChatGPT / OpenRouter / Custom 都走这套）。
+ *
+ * 子类一般只需覆盖默认 URL、模型名；若路径或请求头不同，覆盖：
+ * - [modelsPath] / [chatPath]
+ * - [extraHeaders]
+ * - [buildChatPayload]
+ *
+ * 流式：`POST /v1/chat/completions` + `stream:true`，响应按 SSE 解析。
  */
 abstract class OpenAiCompatibleProvider : AiProvider() {
     private val gson = Gson()
@@ -29,7 +35,7 @@ abstract class OpenAiCompatibleProvider : AiProvider() {
     protected open fun modelsPath(): String = "/v1/models"
     protected open fun chatPath(): String = "/v1/chat/completions"
 
-    /** Extra request headers (e.g. OpenRouter Referer). */
+    /** 厂商额外请求头，例如 OpenRouter 的 Referer */
     protected open fun extraHeaders(): Map<String, String> = emptyMap()
 
     protected open fun buildChatPayload(messages: List<ChatMessage>): JsonObject {
@@ -118,7 +124,7 @@ abstract class OpenAiCompatibleProvider : AiProvider() {
 
         val parser = SseParser()
         val content = StringBuilder()
-        // Small buffer + line reads so SSE frames surface promptly instead of waiting for 8KB fills.
+        // 小缓冲 + 按行读：尽快把 SSE 帧交给解析器，避免等满 8KB 才吐出
         response.body().use { stream ->
             BufferedReader(InputStreamReader(stream, StandardCharsets.UTF_8), 256).use { reader ->
                 while (true) {
@@ -131,7 +137,7 @@ abstract class OpenAiCompatibleProvider : AiProvider() {
                         onChunk(delta)
                     }
                 }
-                // Flush any trailing event without a final blank separator.
+                // 流结束时可能缺少最后的空行分隔符，补一个 \n 冲刷
                 parser.process("\n") { delta ->
                     content.append(delta)
                     onChunk(delta)
@@ -142,6 +148,7 @@ abstract class OpenAiCompatibleProvider : AiProvider() {
     }
 
     protected fun httpClient(): HttpClient {
+        // HTTP/1.1：部分代理对 HTTP/2 流式支持很差
         val builder = HttpClient.newBuilder()
             .version(HttpClient.Version.HTTP_1_1)
             .connectTimeout(Duration.ofSeconds(30))

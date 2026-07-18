@@ -6,13 +6,22 @@ import net.ankio.commit.settings.ProviderId
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
- * AI provider contract. Each vendor owns defaults and may override request behaviour.
+ * AI 提供商契约。
+ *
+ * 每个厂商一个实现类：自己管默认 Base URL / 模型 / 申请 Key 的页面；
+ * 请求协议不同就在子类里覆盖，不要再往中央 when 表里堆分支。
+ *
+ * 凭据从 [CommitSettings] 读；配置为空时回退 [defaultApiUrl] / [defaultModel]。
  */
 abstract class AiProvider {
     abstract val id: ProviderId
 
+    /** 未配置时使用的 API Base URL（不要带 `/v1/...`） */
     abstract fun defaultApiUrl(): String
+
     abstract fun defaultModel(): String
+
+    /** 「获取 API Key」按钮打开的网页；Custom 可返回空 */
     abstract fun createKeyUri(): String
 
     protected val settings: CommitSettings
@@ -32,8 +41,16 @@ abstract class AiProvider {
 
     fun proxy(): String = settings.credentials(id).proxy.trim()
 
+    /** `GET {base}/v1/models` 一类接口，供设置页刷新模型列表 */
     abstract fun listModels(): List<String>
 
+    /**
+     * 流式对话。
+     *
+     * @param cancelled 为 true 时尽快中断并抛 [net.ankio.commit.ai.AiCancelledException]
+     * @param onChunk   每收到一段 content delta 回调一次（后台线程）
+     * @return 完整拼接后的文本
+     */
     abstract fun chatStream(
         messages: List<ChatMessage>,
         cancelled: AtomicBoolean,
