@@ -1,8 +1,8 @@
 <p align="center">
-  <img src="docs/logo.png" alt="AI Commit" width="160"/>
+  <img src="docs/logo.png" alt="AI Diff Commit" width="160"/>
 </p>
 
-# AI Commit
+# AI Diff Commit
 
 IntelliJ Platform 插件：基于 OpenAI 兼容接口，根据 Git 变更（含已勾选的 Unversioned 文件）流式生成 Commit Message。
 
@@ -59,7 +59,7 @@ IntelliJ Platform 插件：基于 OpenAI 兼容接口，根据 Git 变更（含�
 |------|------|
 | `ai-commit-last-request.log` | 最近一次完整 prompt / HTTP body（每次覆盖） |
 | `ai-commit-requests.log` | 历史追加；超过约 2MB 轮换为 `.log.1`（只留一份备份） |
-| `idea.log` | 搜 `AI Commit:`（WARN 一行，带文件绝对路径） |
+| `idea.log` | 搜 `AI Diff Commit:`（WARN 一行，带文件绝对路径） |
 
 **沙箱路径示例：**
 
@@ -71,7 +71,7 @@ IntelliJ Platform 插件：基于 OpenAI 兼容接口，根据 Git 变更（含�
 
 ## 使用
 
-1. **Settings → Tools → AI Commit**
+1. **Settings → Tools → AI Diff Commit**
    - 选择 Provider，填写 API Key / API URL / Model（可选 Proxy）
    - 可点 **Refresh Models**、**Test Connection**
    - 需要时配置全局提示词，或查看内置默认提示词

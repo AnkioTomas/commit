@@ -151,10 +151,10 @@ abstract class OpenAiCompatibleProvider : AiProvider() {
         }
         if (response.statusCode() !in 200..299) {
             val err = response.body().bufferedReader(StandardCharsets.UTF_8).use { it.readText() }
-            log.warn("AI Commit: HTTP chatStream failed: HTTP ${response.statusCode()} ${err.take(500)}")
+            log.warn("AI Diff Commit: HTTP chatStream failed: HTTP ${response.statusCode()} ${err.take(500)}")
             throw IllegalStateException("Chat failed: HTTP ${response.statusCode()} ${err.take(500)}")
         }
-        log.warn("AI Commit: HTTP chatStream connected: HTTP ${response.statusCode()} timeout=${timeout}s")
+        log.warn("AI Diff Commit: HTTP chatStream connected: HTTP ${response.statusCode()} timeout=${timeout}s")
 
         val parser = SseParser()
         val content = StringBuilder()

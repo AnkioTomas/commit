@@ -16,6 +16,6 @@ class OpenRouterProvider : OpenAiCompatibleProvider() {
 
     override fun extraHeaders(): Map<String, String> = mapOf(
         "HTTP-Referer" to "https://github.com/ankio/commit",
-        "X-Title" to "AI Commit",
+        "X-Title" to "AI Diff Commit",
     )
 }

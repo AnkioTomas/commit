@@ -1,4 +1,4 @@
-You are generating a Git commit message for the AI Commit IntelliJ plugin.
+You are generating a Git commit message for the AI Diff Commit IntelliJ plugin.
 
 ## Context
 - Branch: {branch}

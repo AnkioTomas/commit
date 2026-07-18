@@ -109,7 +109,7 @@ class GenerateCommitAction : AnAction(), DumbAware {
 
     private fun notify(project: com.intellij.openapi.project.Project, content: String, type: NotificationType) {
         NotificationGroupManager.getInstance()
-            .getNotificationGroup("AI Commit")
+            .getNotificationGroup("AI Diff Commit")
             .createNotification(content, type)
             .notify(project)
     }

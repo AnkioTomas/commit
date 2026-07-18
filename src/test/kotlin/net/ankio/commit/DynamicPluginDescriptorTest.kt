@@ -42,7 +42,7 @@ class DynamicPluginDescriptorTest {
     @Test
     fun marketplaceMetadataPresent() {
         val xml = pluginXml()
-        assertTrue(xml.contains("<name>AI Commit</name>"))
+        assertTrue(xml.contains("<name>AI Diff Commit</name>"))
         assertTrue(xml.contains("<description>"))
         assertTrue(xml.contains("<change-notes>"))
         assertTrue(xml.contains("AnkioTomas"))

@@ -29,7 +29,7 @@ import javax.swing.JSpinner
 import javax.swing.SpinnerNumberModel
 
 /**
- * Settings → Tools → AI Commit。
+ * Settings → Tools → AI Diff Commit。
  *
  * 页面能力：
  * - 配置 Provider / Key / URL / Model / Proxy / Language

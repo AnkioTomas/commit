@@ -18,10 +18,10 @@ import java.time.format.DateTimeFormatter
  * - `ai-commit-requests.log`      追加历史；超过 [MAX_HISTORY_BYTES] 时轮换为
  *   `ai-commit-requests.log.1`（只保留一份备份）
  *
- * idea.log 里会打一行 WARN，带上绝对路径，方便搜索 `AI Commit:`。
+ * idea.log 里会打一行 WARN，带上绝对路径，方便搜索 `AI Diff Commit:`。
  */
 object AiRequestLogger {
-    private val log = Logger.getInstance("#AI Commit")
+    private val log = Logger.getInstance("#AI Diff Commit")
     private val timeFmt = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss.SSS")
 
     /** 历史日志单文件上限；超过则滚到 `.1` 并重新开写 */
@@ -70,13 +70,13 @@ object AiRequestLogger {
     fun logResponse(chars: Int) {
         val line = "[${now()}] RESPONSE chars=$chars\n"
         appendHistory(line)
-        log.warn("AI Commit: response chars=$chars")
+        log.warn("AI Diff Commit: response chars=$chars")
     }
 
     private fun write(kind: String, summary: String, body: String) {
         val stamp = now()
         val text = buildString {
-            appendLine("===== AI Commit $kind @ $stamp =====")
+            appendLine("===== AI Diff Commit $kind @ $stamp =====")
             appendLine(summary)
             appendLine("----- body -----")
             appendLine(body)
@@ -91,10 +91,10 @@ object AiRequestLogger {
             // 最近一次：始终覆盖
             Files.writeString(last, text, StandardCharsets.UTF_8)
             appendHistory(text)
-            log.warn("AI Commit: $summary → $last (also appended to $history)")
+            log.warn("AI Diff Commit: $summary → $last (also appended to $history)")
         } catch (t: Throwable) {
-            log.warn("AI Commit: failed to write request log ($summary)", t)
-            log.warn("AI Commit body fallback (truncated):\n${body.take(4000)}")
+            log.warn("AI Diff Commit: failed to write request log ($summary)", t)
+            log.warn("AI Diff Commit body fallback (truncated):\n${body.take(4000)}")
         }
     }
 
@@ -121,7 +121,7 @@ object AiRequestLogger {
         }
         val backup = history.resolveSibling(history.fileName.toString() + ".1")
         Files.move(history, backup, StandardCopyOption.REPLACE_EXISTING)
-        log.warn("AI Commit: rotated history log → $backup (max ${MAX_HISTORY_BYTES / 1024} KiB)")
+        log.warn("AI Diff Commit: rotated history log → $backup (max ${MAX_HISTORY_BYTES / 1024} KiB)")
     }
 
     private fun now(): String = LocalDateTime.now().format(timeFmt)

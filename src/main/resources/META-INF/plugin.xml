@@ -2,11 +2,11 @@
 <!-- 动态插件：不设 require-restart，启用/禁用/更新无需重启 IDE。 -->
 <idea-plugin url="https://github.com/AnkioTomas/commit">
     <id>net.ankio.commit</id>
-    <name>AI Commit</name>
+    <name>AI Diff Commit</name>
     <vendor url="https://github.com/AnkioTomas/commit">AnkioTomas</vendor>
 
     <description><![CDATA[
-        <p>Generate Git commit messages from your selected changes with AI.</p>
+        <p>AI Diff Commit — generate Git commit messages from your selected diff with AI.</p>
         <ul>
             <li>Streamed output into the Commit message box, with Stop support</li>
             <li>Many providers: OpenAI, Gemini, DeepSeek, OpenRouter, Ollama, Kimi, DashScope, SiliconFlow, VolcEngine, Cloudflare, and custom OpenAI-compatible endpoints</li>
@@ -45,7 +45,7 @@
                 id="net.ankio.commit.settings"
                 bundle="messages.CommitBundle"
                 key="settings.displayName"/>
-        <notificationGroup id="AI Commit" displayType="BALLOON" key="settings.displayName"/>
+        <notificationGroup id="AI Diff Commit" displayType="BALLOON" key="settings.displayName"/>
     </extensions>
 
     <actions>
