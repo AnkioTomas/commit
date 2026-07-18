@@ -25,8 +25,19 @@ import javax.swing.DefaultComboBoxModel
 import javax.swing.JButton
 import javax.swing.JComponent
 
+/**
+ * Settings → Tools → AI Commit。
+ *
+ * 页面能力：
+ * - 配置 Provider / Key / URL / Model / Proxy / Language
+ * - 刷新模型列表、测试连通性（用表单里尚未 Apply 的值临时试连）
+ * - 编辑全局提示词；只读展示内置默认提示词，可一键拷贝
+ *
+ * [providerDrafts]：切换 Provider 下拉时，各家凭据先缓存在内存，点 Apply 才写盘。
+ */
 class CommitSettingsConfigurable : Configurable {
     private val settings = CommitSettings.getInstance()
+    /** 编辑中的草稿凭据（按 Provider 分开），避免切换下拉丢失未保存输入 */
     private val providerDrafts = mutableMapOf<ProviderId, ProviderCredentials>()
 
     private val providerCombo = ComboBox(ProviderId.entries.map { it.displayName }.toTypedArray())
@@ -40,6 +51,7 @@ class CommitSettingsConfigurable : Configurable {
         wrapStyleWord = true
         emptyText.text = "Leave empty to use the built-in default prompt below"
     }
+    /** 内置 commit-prompt.txt，只读展示 */
     private val defaultPromptArea = JBTextArea(10, 60).apply {
         lineWrap = true
         wrapStyleWord = true
@@ -48,6 +60,7 @@ class CommitSettingsConfigurable : Configurable {
 
     private var loadedProvider: ProviderId = settings.currentProvider
     private var panel: JComponent? = null
+    /** 防止连续狂点 Test Connection */
     private var testing = false
 
     override fun getDisplayName(): String = "AI Commit"
@@ -214,6 +227,10 @@ class CommitSettingsConfigurable : Configurable {
         )
     }
 
+    /**
+     * 把表单草稿临时写进 [CommitSettings]，跑完 [action] 再还原。
+     * 这样「Refresh / Test」能用当前输入，又不会在用户没点 Apply 时污染持久化配置。
+     */
     private fun withTemporaryCredentials(action: (ProviderId) -> Unit) {
         saveCurrentProviderFields(loadedProvider)
         val provider = loadedProvider
@@ -232,6 +249,7 @@ class CommitSettingsConfigurable : Configurable {
 
     private fun refreshModels() {
         val parent = panel ?: return
+        // Settings 是模态窗：必须绑到该窗的 ModalityState，否则弹窗会等关掉设置才出现
         val modality = ModalityState.stateForComponent(parent)
 
         ApplicationManager.getApplication().executeOnPooledThread {
@@ -257,6 +275,7 @@ class CommitSettingsConfigurable : Configurable {
         }
     }
 
+    /** 发一句极短 chat，验证 Key / URL / 模型 / 代理是否真能通 */
     private fun testConnection() {
         val parent = panel ?: return
         if (testing) {

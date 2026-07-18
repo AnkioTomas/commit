@@ -24,11 +24,24 @@ import net.ankio.commit.util.PromptTemplate
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
 
+/** 生成会话状态：Idle 可点 Generate；Generating 时按钮显示 Stop */
 enum class GenerationState {
     Idle,
     Generating,
 }
 
+/**
+ * 一次「AI 生成 Commit Message」的生命周期管理（应用级单例）。
+ *
+ * 流程：
+ * 1. [start] → 状态改为 Generating，右下角起 [Task.Backgroundable] 进度条
+ * 2. 后台拼 diff → 解析提示词 → [AiProviders.current].chatStream 流式拉文本
+ * 3. 每个 chunk 经 [StreamCommitMessageUpdater] 写回 Commit 输入框（EDT）
+ * 4. [stop] / 进度条取消 → [cancelled]=true，中断 HTTP 读循环
+ *
+ * 注意：流式 UI 更新必须用 [ModalityState.any]，否则会被进度条模态堵住，
+ * 看起来像「全部生成完才一次性填入」。
+ */
 @Service(Service.Level.APP)
 class GenerationSession {
     private val log = Logger.getInstance(GenerationSession::class.java)
@@ -41,6 +54,7 @@ class GenerationSession {
 
     fun isGenerating(): Boolean = state == GenerationState.Generating
 
+    /** 工具栏 Stop / 外部取消 */
     fun stop() {
         cancelled.set(true)
         indicatorRef.get()?.cancel()
@@ -63,7 +77,6 @@ class GenerationSession {
         state = GenerationState.Generating
         refreshActions()
 
-        // Must use ANY: Backgroundable progress modality would otherwise defer UI updates until finish.
         val uiModality = ModalityState.any()
         val streamUi = StreamCommitMessageUpdater(project, commitMessage, uiModality)
 
@@ -74,7 +87,7 @@ class GenerationSession {
         ProgressManager.getInstance().run(object : Task.Backgroundable(
             project,
             "AI Commit: generating message…",
-            true,
+            /* canBeCancelled = */ true,
         ) {
             override fun run(indicator: ProgressIndicator) {
                 indicatorRef.set(indicator)
@@ -167,6 +180,7 @@ class GenerationSession {
         refreshActions()
     }
 
+    /** 强迫工具栏重跑 Action.update，立刻切换 Generate ↔ Stop 图标 */
     private fun refreshActions() {
         ApplicationManager.getApplication().invokeLater({
             ActivityTracker.getInstance().inc()
@@ -179,8 +193,10 @@ class GenerationSession {
 }
 
 /**
- * Pushes streaming text onto the commit message field on the EDT without being blocked by
- * progress modality. Coalesces bursts so the EDT is not flooded.
+ * 把流式文本刷进 Commit 消息框。
+ *
+ * - 始终在 EDT 写 UI
+ * - 用 [latest] + [scheduled] 合并突发 chunk，避免每个字都排队一次 invokeLater
  */
 private class StreamCommitMessageUpdater(
     private val project: Project,
@@ -195,6 +211,7 @@ private class StreamCommitMessageUpdater(
         scheduleFlush()
     }
 
+    /** 流结束后再刷一次，保证最后一帧落盘 */
     fun flush() {
         scheduleFlush(force = true)
     }
@@ -212,7 +229,7 @@ private class StreamCommitMessageUpdater(
             if (!project.isDisposed) {
                 commitMessage.setCommitMessage(text)
             }
-            // A newer chunk may have arrived while we were applying this one.
+            // 刷的过程中又来了新 chunk → 再排一次
             if (latest.get() != text) {
                 scheduleFlush()
             }

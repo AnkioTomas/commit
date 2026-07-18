@@ -20,6 +20,18 @@ import net.ankio.commit.generate.GenerationSession
 import net.ankio.commit.settings.CommitSettings
 import javax.swing.Icon
 
+/**
+ * Commit 消息工具栏上的「AI Generate / Stop」按钮。
+ *
+ * 挂载点：`Vcs.MessageActionGroup`（见 plugin.xml）。
+ *
+ * - 未生成：显示插件 Logo + AI Generate
+ * - 生成中：红色 Suspend 图标 + Stop；再点一次调用 [GenerationSession.stop]
+ * - 未配置 API Key：跳转 Settings
+ *
+ * Diff 来源优先 [CommitWorkflowUi.getIncludedChanges] /
+ * [CommitWorkflowUi.getIncludedUnversionedFiles]（用户勾选了什么就生成什么）。
+ */
 class GenerateCommitAction : AnAction(), DumbAware {
 
     override fun getActionUpdateThread(): ActionUpdateThread = ActionUpdateThread.EDT
@@ -50,7 +62,7 @@ class GenerateCommitAction : AnAction(), DumbAware {
             return
         }
 
-        // Immediate visual feedback before background work starts.
+        // 先改图标，再开后台任务，避免用户感觉「点了没反应」
         applyPresentation(e.presentation, generating = true)
         ActivityTracker.getInstance().inc()
 
@@ -86,6 +98,7 @@ class GenerateCommitAction : AnAction(), DumbAware {
         if (workflowUi != null) {
             return workflowUi.getIncludedChanges() to workflowUi.getIncludedUnversionedFiles()
         }
+        // 兜底：拿不到 CommitWorkflowUi 时至少带上 changes（通常没有 unversioned）
         val changes = e.getData(VcsDataKeys.SELECTED_CHANGES)?.toList()
             ?: e.getData(VcsDataKeys.CHANGES)?.toList()
             ?: emptyList()

@@ -12,12 +12,28 @@ import git4idea.repo.GitRepositoryManager
 import java.nio.charset.Charset
 import java.nio.file.Files
 
+/**
+ * 交给提示词模板的 diff 打包结果。
+ *
+ * @property branch    当前 Git 分支（无仓库则为空串）
+ * @property diff      拼好的 unified-ish 文本
+ * @property truncated 是否因超长被截断
+ */
 data class DiffPayload(
     val branch: String,
     val diff: String,
     val truncated: Boolean,
 )
 
+/**
+ * 把 Commit 面板勾选的变更转成文本 diff，塞进提示词的 `{diff}`。
+ *
+ * 两类输入：
+ * - [Change]：已跟踪文件的增删改
+ * - Unversioned [FilePath]：未纳入版本控制、但用户勾选了要提交的新文件
+ *
+ * 硬上限 [MAX_CHARS]，防止把整个仓库 diff 灌进模型上下文。
+ */
 object DiffCollector {
     private const val MAX_CHARS = 100_000
 
@@ -63,6 +79,7 @@ object DiffCollector {
         return DiffPayload(branch, sb.toString(), truncated)
     }
 
+    /** @return true 表示本次写入导致整体超限（已截断） */
     private fun appendHunk(sb: StringBuilder, hunk: String): Boolean {
         if (hunk.isEmpty()) return false
         if (sb.length + hunk.length > MAX_CHARS) {
@@ -81,6 +98,7 @@ object DiffCollector {
         return repos.first().currentBranchName ?: ""
     }
 
+    /** Unversioned：当作「从 /dev/null 新增」 */
     private fun buildUnversionedDiff(filePath: FilePath): String {
         val path = filePath.path
         if (filePath.isDirectory) {
@@ -120,6 +138,7 @@ object DiffCollector {
         }
         return try {
             val bytes = Files.readAllBytes(file.toPath())
+            // 含 NUL 多半是二进制
             if (bytes.any { it == 0.toByte() }) {
                 null
             } else {
@@ -161,6 +180,7 @@ object DiffCollector {
         return sb.toString()
     }
 
+    /** 用 IDE 内置行 diff，只输出有变化的行（带 +/-） */
     private fun appendLineDiff(sb: StringBuilder, before: String, after: String) {
         if (before == after) {
             return
