@@ -17,6 +17,7 @@ import com.intellij.openapi.vcs.changes.Change
 import com.intellij.openapi.vcs.ui.CommitMessage
 import com.intellij.vcs.commit.CommitWorkflowUi
 import net.ankio.commit.CommitBundle
+import net.ankio.commit.ai.providers.AiProviders
 import net.ankio.commit.generate.GenerationSession
 import net.ankio.commit.settings.CommitSettings
 import javax.swing.Icon
@@ -56,8 +57,8 @@ class GenerateCommitAction : AnAction(), DumbAware {
         }
 
         val settings = CommitSettings.getInstance()
-        val key = settings.credentials().apiKey.trim()
-        if (key.isEmpty()) {
+        val provider = AiProviders.of(settings.currentProvider)
+        if (provider.requiresApiKey() && settings.credentials().apiKey.trim().isEmpty()) {
             notify(project, CommitBundle.message("error.noApiKey"), NotificationType.WARNING)
             ShowSettingsUtil.getInstance().showSettingsDialog(project, CommitSettingsConfigurable::class.java)
             return

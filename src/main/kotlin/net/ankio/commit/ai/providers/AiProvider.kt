@@ -21,8 +21,15 @@ abstract class AiProvider {
 
     abstract fun defaultModel(): String
 
-    /** 「获取 API Key」按钮打开的网页；Custom 可返回空 */
+    /** 「获取 API Key」按钮打开的网页；无申请页可返回空 */
     abstract fun createKeyUri(): String
+
+    /** 本地 / 无需 Key 的供应商返回 false（如 Ollama） */
+    open fun requiresApiKey(): Boolean = true
+
+    /** 刷新模型失败或不支持列表接口时，设置页可回退到这些推荐值 */
+    open fun suggestedModels(): List<String> =
+        listOf(defaultModel()).filter { it.isNotEmpty() }
 
     protected val settings: CommitSettings
         get() = CommitSettings.getInstance()

@@ -104,9 +104,9 @@ IntelliJ Platform 插件：基于 OpenAI 兼容接口，根据 Git 变更（含�
 
 | 项 | 说明 |
 |----|------|
-| Provider | `ChatGPT` / `OpenRouter` / `Custom` |
-| API Key | Bearer Token |
-| API URL | Base URL，不要带 `/v1/...`；留空用提供商默认 |
+| Provider | Gemini / DeepSeek / OpenAI API / OpenAI Compatible / OpenRouter / Ollama / 阿里云百炼 / SiliconFlow / 火山引擎 / Cloudflare Workers AI / Kimi |
+| API Key | Bearer Token（Gemini 为 query key；Ollama 可不填） |
+| API URL | Base URL（一般不要带 chat 路径）；Cloudflare 需替换 `{account_id}`；留空用提供商默认 |
 | Model | 模型 ID，可手输或刷新后选择 |
 | Proxy | 可选，如 `http://127.0.0.1:7890` |
 | Language | 填入 `{language}` |

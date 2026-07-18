@@ -2,7 +2,7 @@ package net.ankio.commit.ai.providers
 
 import net.ankio.commit.settings.ProviderId
 
-/** OpenAI 官方接口默认值。 */
+/** OpenAI 官方接口（对应 AIGitCommit 的 OpenAI API）。 */
 class ChatGptProvider : OpenAiCompatibleProvider() {
     override val id: ProviderId = ProviderId.ChatGPT
 

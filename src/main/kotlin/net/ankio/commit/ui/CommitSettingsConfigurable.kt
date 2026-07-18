@@ -281,8 +281,15 @@ class CommitSettingsConfigurable : Configurable {
         ApplicationManager.getApplication().executeOnPooledThread {
             try {
                 lateinit var models: List<String>
+                var listError: String? = null
                 withTemporaryCredentials { provider ->
-                    models = AiProviders.of(provider).listModels()
+                    val instance = AiProviders.of(provider)
+                    try {
+                        models = instance.listModels().ifEmpty { instance.suggestedModels() }
+                    } catch (t: Throwable) {
+                        models = instance.suggestedModels()
+                        listError = t.message ?: t.toString()
+                    }
                 }
                 ApplicationManager.getApplication().invokeLater({
                     val current = (modelCombo.selectedItem as? String).orEmpty()
@@ -291,11 +298,15 @@ class CommitSettingsConfigurable : Configurable {
                         current.isNotEmpty() -> modelCombo.selectedItem = current
                         models.isNotEmpty() -> modelCombo.selectedItem = models.first()
                     }
-                    Messages.showInfoMessage(
-                        parent,
-                        CommitBundle.message("settings.models.loaded", models.size),
-                        title,
-                    )
+                    if (listError != null) {
+                        Messages.showErrorDialog(parent, listError, title)
+                    } else {
+                        Messages.showInfoMessage(
+                            parent,
+                            CommitBundle.message("settings.models.loaded", models.size),
+                            title,
+                        )
+                    }
                 }, modality)
             } catch (t: Throwable) {
                 ApplicationManager.getApplication().invokeLater({

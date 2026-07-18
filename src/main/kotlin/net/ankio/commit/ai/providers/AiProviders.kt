@@ -10,9 +10,17 @@ import net.ankio.commit.settings.ProviderId
  */
 object AiProviders {
     fun of(id: ProviderId): AiProvider = when (id) {
+        ProviderId.Gemini -> GeminiProvider()
+        ProviderId.DeepSeek -> DeepSeekProvider()
         ProviderId.ChatGPT -> ChatGptProvider()
-        ProviderId.OpenRouter -> OpenRouterProvider()
         ProviderId.Custom -> CustomProvider()
+        ProviderId.OpenRouter -> OpenRouterProvider()
+        ProviderId.Ollama -> OllamaProvider()
+        ProviderId.AliyunBailian -> AliyunBailianProvider()
+        ProviderId.SiliconFlow -> SiliconFlowProvider()
+        ProviderId.VolcEngine -> VolcEngineProvider()
+        ProviderId.CloudflareWorkersAI -> CloudflareWorkersAiProvider()
+        ProviderId.Kimi -> KimiProvider()
     }
 
     /** 当前 Settings 里选中的 Provider */

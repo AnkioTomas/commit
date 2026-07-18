@@ -59,14 +59,37 @@ abstract class OpenAiCompatibleProvider : AiProvider() {
         val messages: List<ChatMessage>
     )
 
+    /** 解析后的 Base URL；若仍含 `{placeholder}` 则快速失败 */
+    protected fun resolvedApiUrl(): String {
+        val url = apiUrl()
+        val placeholder = Regex("\\{[^}]+\\}").find(url)?.value
+        if (placeholder != null) {
+            throw IllegalStateException(
+                CommitBundle.message("error.urlPlaceholder", id.displayName, placeholder),
+            )
+        }
+        if (url.isEmpty()) {
+            throw IllegalStateException(CommitBundle.message("error.urlRequired", id.displayName))
+        }
+        return url
+    }
+
+    private fun HttpRequest.Builder.applyAuthAndExtras(): HttpRequest.Builder {
+        val key = apiKey()
+        if (key.isNotEmpty()) {
+            header("Authorization", "Bearer $key")
+        }
+        extraHeaders().forEach { (k, v) -> header(k, v) }
+        return this
+    }
+
     override fun listModels(): List<String> {
         val timeout = timeoutSeconds()
         val request = HttpRequest.newBuilder()
-            .uri(URI.create(apiUrl() + modelsPath()))
+            .uri(URI.create(resolvedApiUrl() + modelsPath()))
             .timeout(Duration.ofSeconds(timeout.toLong()))
-            .header("Authorization", "Bearer ${apiKey()}")
             .header("Accept", "application/json")
-            .apply { extraHeaders().forEach { (k, v) -> header(k, v) } }
+            .applyAuthAndExtras()
             .GET()
             .build()
 
@@ -80,10 +103,11 @@ abstract class OpenAiCompatibleProvider : AiProvider() {
         }
 
         val data = JsonParser.parseString(response.body()).asJsonObject.getAsJsonArray("data")
-            ?: return emptyList()
-        return data.mapNotNull { el ->
+            ?: return suggestedModels()
+        val models = data.mapNotNull { el ->
             el.asJsonObject.get("id")?.asString
         }.sorted()
+        return models.ifEmpty { suggestedModels() }
     }
 
     override fun chatStream(
@@ -91,7 +115,7 @@ abstract class OpenAiCompatibleProvider : AiProvider() {
         cancelled: AtomicBoolean,
         onChunk: (String) -> Unit,
     ): String {
-        val url = apiUrl() + chatPath()
+        val url = resolvedApiUrl() + chatPath()
         val timeout = timeoutSeconds()
         val bodyJson = gson.toJson(buildChatPayload(messages))
         val contentChars = messages.sumOf { it.content.length }
@@ -109,13 +133,11 @@ abstract class OpenAiCompatibleProvider : AiProvider() {
         val request = HttpRequest.newBuilder()
             .uri(URI.create(url))
             .timeout(Duration.ofSeconds(timeout.toLong()))
-            .header("Authorization", "Bearer ${apiKey()}")
             .header("Content-Type", "application/json")
             .header("Accept", "text/event-stream")
-            .apply { extraHeaders().forEach { (k, v) -> header(k, v) } }
+            .applyAuthAndExtras()
             .POST(HttpRequest.BodyPublishers.ofString(bodyJson, StandardCharsets.UTF_8))
             .build()
-
         if (cancelled.get()) {
             throw AiCancelledException()
         }
