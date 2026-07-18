@@ -1,6 +1,6 @@
 <!-- Plugin Configuration File. Read more: https://plugins.jetbrains.com/docs/intellij/plugin-configuration-file.html -->
-<!-- Application services/actions are not dynamically unloadable; avoid hot-reload assertion in runIde. -->
-<idea-plugin require-restart="true">
+<!-- 动态插件：不设 require-restart，启用/禁用/更新无需重启 IDE（所用 EP 均为 dynamic）。 -->
+<idea-plugin>
     <id>net.ankio.commit</id>
     <name>Commit</name>
     <vendor>ankio</vendor>

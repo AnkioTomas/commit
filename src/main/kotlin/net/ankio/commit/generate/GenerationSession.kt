@@ -1,6 +1,7 @@
 package net.ankio.commit.generate
 
 import com.intellij.ide.ActivityTracker
+import com.intellij.openapi.Disposable
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.application.ModalityState
 import com.intellij.openapi.components.Service
@@ -43,9 +44,11 @@ enum class GenerationState {
  *
  * 注意：流式 UI 更新必须用 [ModalityState.any]，否则会被进度条模态堵住，
  * 看起来像「全部生成完才一次性填入」。
+ *
+ * 实现 [Disposable]：插件动态卸载时取消进行中的 HTTP，避免拖住 ClassLoader。
  */
 @Service(Service.Level.APP)
-class GenerationSession {
+class GenerationSession : Disposable {
     private val log = Logger.getInstance(GenerationSession::class.java)
     private val cancelled = AtomicBoolean(false)
     private val indicatorRef = AtomicReference<ProgressIndicator?>(null)
@@ -56,11 +59,15 @@ class GenerationSession {
 
     fun isGenerating(): Boolean = state == GenerationState.Generating
 
-    /** 工具栏 Stop / 外部取消 */
+    /** 工具栏 Stop / 外部取消 / 插件卸载 */
     fun stop() {
         cancelled.set(true)
         indicatorRef.get()?.cancel()
         setIdle()
+    }
+
+    override fun dispose() {
+        stop()
     }
 
     fun start(

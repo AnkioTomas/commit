@@ -42,7 +42,8 @@ IntelliJ Platform 插件：基于 OpenAI 兼容接口，根据 Git 变更（含�
 
 产物一般在 `build/distributions/`。
 
-> 沙箱 IDE 运行时不要反复覆盖插件目录；本插件声明了 `require-restart="true"`。若热重载异常，可关闭沙箱后执行：
+> 本插件为**动态插件**（未声明 `require-restart`）：在 IDE 里启用/禁用/更新一般**无需重启**。  
+> 开发时若沙箱状态异常，可清理后重跑：
 >
 > ```bash
 > ./gradlew clean
@@ -67,8 +68,6 @@ IntelliJ Platform 插件：基于 OpenAI 兼容接口，根据 Git 变更（含�
 ```
 
 打开方式：`Help → Show Log in Finder/Explorer`，同一文件夹里看上述文件。
-
-> 本插件 `require-restart="true"`：改代码后必须**关掉沙箱再 `./gradlew runIde`**，热替换不会加载新日志逻辑。
 
 ## 使用
 
