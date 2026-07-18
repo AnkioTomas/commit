@@ -29,7 +29,8 @@ object PromptResolver {
         return text.ifEmpty { null }
     }
 
-    private fun bundledPrompt(): String {
+    /** Built-in fallback prompt shipped with the plugin. */
+    fun bundledPrompt(): String {
         val stream = PromptResolver::class.java.getResourceAsStream(BUNDLED_PROMPT)
             ?: error("Bundled commit-prompt.txt missing")
         return stream.bufferedReader(StandardCharsets.UTF_8).use { it.readText() }

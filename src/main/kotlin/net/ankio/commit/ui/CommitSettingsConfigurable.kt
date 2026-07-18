@@ -13,11 +13,14 @@ import com.intellij.ui.components.JBTextField
 import com.intellij.ui.dsl.builder.AlignX
 import com.intellij.ui.dsl.builder.panel
 import com.intellij.util.ui.JBUI
+import net.ankio.commit.ai.ChatMessage
 import net.ankio.commit.ai.providers.AiProviders
+import net.ankio.commit.prompt.PromptResolver
 import net.ankio.commit.settings.CommitSettings
 import net.ankio.commit.settings.ProviderCredentials
 import net.ankio.commit.settings.ProviderId
 import java.awt.Dimension
+import java.util.concurrent.atomic.AtomicBoolean
 import javax.swing.DefaultComboBoxModel
 import javax.swing.JButton
 import javax.swing.JComponent
@@ -32,19 +35,27 @@ class CommitSettingsConfigurable : Configurable {
     private val proxyField = JBTextField()
     private val modelCombo = ComboBox<String>().apply { isEditable = true }
     private val languageField = JBTextField()
-    private val globalPromptArea = JBTextArea(12, 60).apply {
+    private val globalPromptArea = JBTextArea(10, 60).apply {
         lineWrap = true
         wrapStyleWord = true
+        emptyText.text = "Leave empty to use the built-in default prompt below"
+    }
+    private val defaultPromptArea = JBTextArea(10, 60).apply {
+        lineWrap = true
+        wrapStyleWord = true
+        isEditable = false
     }
 
     private var loadedProvider: ProviderId = settings.currentProvider
     private var panel: JComponent? = null
+    private var testing = false
 
     override fun getDisplayName(): String = "AI Commit"
 
     override fun createComponent(): JComponent {
         if (panel == null) {
             resetFromSettings()
+            defaultPromptArea.text = PromptResolver.bundledPrompt()
             providerCombo.addActionListener {
                 val selected = ProviderId.fromDisplayName(providerCombo.selectedItem as String)
                 if (selected != loadedProvider) {
@@ -93,14 +104,41 @@ class CommitSettingsConfigurable : Configurable {
                         cell(languageField).align(AlignX.FILL)
                             .comment("Fills {language} in the prompt template")
                     }
+                    row {
+                        cell(JButton("Test Connection").apply {
+                            addActionListener { testConnection() }
+                        })
+                            .comment("Sends a tiny chat request with the form values above (not yet applied)")
+                    }
                 }
                 group("Global Prompt") {
                     row {
+                        comment(
+                            "Priority: project root commit-prompt.txt → global prompt → built-in default. " +
+                                "Placeholders: {branch}, {diff}, {language}",
+                        )
+                    }
+                    row {
                         cell(JBScrollPane(globalPromptArea).apply {
-                            preferredSize = Dimension(500, 220)
+                            preferredSize = Dimension(500, 180)
                             border = JBUI.Borders.empty()
                         }).align(AlignX.FILL)
-                            .comment("Project root commit-prompt.txt takes priority when present")
+                    }
+                    row {
+                        cell(JButton("Copy Built-in Default into Global Prompt").apply {
+                            addActionListener {
+                                globalPromptArea.text = PromptResolver.bundledPrompt()
+                            }
+                        })
+                    }
+                }
+                group("Built-in Default Prompt (read-only)") {
+                    row {
+                        cell(JBScrollPane(defaultPromptArea).apply {
+                            preferredSize = Dimension(500, 200)
+                            border = JBUI.Borders.empty()
+                        }).align(AlignX.FILL)
+                            .comment("Used when neither project commit-prompt.txt nor global prompt is set")
                     }
                 }
             }
@@ -141,6 +179,7 @@ class CommitSettingsConfigurable : Configurable {
 
     override fun reset() {
         resetFromSettings()
+        defaultPromptArea.text = PromptResolver.bundledPrompt()
     }
 
     private fun resetFromSettings() {
@@ -175,8 +214,7 @@ class CommitSettingsConfigurable : Configurable {
         )
     }
 
-    private fun refreshModels() {
-        val parent = panel ?: return
+    private fun withTemporaryCredentials(action: (ProviderId) -> Unit) {
         saveCurrentProviderFields(loadedProvider)
         val provider = loadedProvider
         val draft = providerDrafts[provider] ?: return
@@ -184,13 +222,24 @@ class CommitSettingsConfigurable : Configurable {
         val previousProvider = settings.currentProvider
         settings.setCredentials(provider, draft)
         settings.currentProvider = provider
+        try {
+            action(provider)
+        } finally {
+            settings.setCredentials(provider, previous)
+            settings.currentProvider = previousProvider
+        }
+    }
 
-        // Settings is modal: default invokeLater waits until it closes. Bind to the panel's modality.
+    private fun refreshModels() {
+        val parent = panel ?: return
         val modality = ModalityState.stateForComponent(parent)
 
         ApplicationManager.getApplication().executeOnPooledThread {
             try {
-                val models = AiProviders.of(provider).listModels()
+                lateinit var models: List<String>
+                withTemporaryCredentials { provider ->
+                    models = AiProviders.of(provider).listModels()
+                }
                 ApplicationManager.getApplication().invokeLater({
                     val current = (modelCombo.selectedItem as? String).orEmpty()
                     modelCombo.model = DefaultComboBoxModel(models.toTypedArray())
@@ -204,9 +253,54 @@ class CommitSettingsConfigurable : Configurable {
                 ApplicationManager.getApplication().invokeLater({
                     Messages.showErrorDialog(parent, t.message ?: t.toString(), "AI Commit")
                 }, modality)
-            } finally {
-                settings.setCredentials(provider, previous)
-                settings.currentProvider = previousProvider
+            }
+        }
+    }
+
+    private fun testConnection() {
+        val parent = panel ?: return
+        if (testing) {
+            return
+        }
+        testing = true
+        val modality = ModalityState.stateForComponent(parent)
+
+        ApplicationManager.getApplication().executeOnPooledThread {
+            try {
+                lateinit var reply: String
+                lateinit var modelName: String
+                withTemporaryCredentials { provider ->
+                    val instance = AiProviders.of(provider)
+                    modelName = instance.model()
+                    reply = instance.chatStream(
+                        messages = listOf(
+                            ChatMessage(
+                                "user",
+                                "Reply with exactly one word: pong",
+                            ),
+                        ),
+                        cancelled = AtomicBoolean(false),
+                        onChunk = {},
+                    ).trim()
+                }
+                ApplicationManager.getApplication().invokeLater({
+                    testing = false
+                    val preview = reply.ifEmpty { "(empty response)" }.take(500)
+                    Messages.showInfoMessage(
+                        parent,
+                        "Connection OK.\n\nModel: $modelName\nReply:\n$preview",
+                        "AI Commit",
+                    )
+                }, modality)
+            } catch (t: Throwable) {
+                ApplicationManager.getApplication().invokeLater({
+                    testing = false
+                    Messages.showErrorDialog(
+                        parent,
+                        "Connection failed:\n${t.message ?: t}",
+                        "AI Commit",
+                    )
+                }, modality)
             }
         }
     }
